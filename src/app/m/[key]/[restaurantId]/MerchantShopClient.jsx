@@ -38,9 +38,9 @@ const POLL_MS = 30_000;
 const SCAN_RINGS = [
   [70, 0.16],
   [105, 0.11],
-  [142, 0.08],
-  [182, 0.06],
-  [226, 0.04],
+  [142, 0.04],
+  [182, 0.03],
+  [226, 0.02],
 ];
 const SCAN_DOTS = [6, 5, 4, 3].flatMap((count, row) =>
   Array.from({ length: count }, (_, i) => ({ cx: 116 - i * 20, cy: 6 + row * 20 })),
@@ -605,7 +605,7 @@ export default function MerchantShopClient({ merchantKey, restaurant }) {
                 <Link
                   href={reportHref}
                   data-testid="merchant-view-report"
-                  className="flex min-h-10 items-center gap-1 whitespace-nowrap rounded-xl border border-merchant-tintBorder bg-merchant-tint px-3 text-sm font-semibold text-merchant-action transition hover:border-merchant-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-merchant-action/40"
+                  className="flex min-h-11 items-center gap-1 whitespace-nowrap rounded-xl border border-merchant-tintBorder bg-merchant-tint px-3 text-sm font-semibold text-merchant-action transition hover:border-merchant-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-merchant-action/40"
                 >
                   View Report
                   <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -653,14 +653,19 @@ export default function MerchantShopClient({ merchantKey, restaurant }) {
                 <ScanQrCode className="h-[54px] w-[54px]" />
               </span>
               <span className="relative z-10 my-2.5 w-px shrink-0 self-stretch bg-white/[0.28]" aria-hidden="true" />
-              <span className="relative z-10 min-w-0 max-w-[200px]">
-                <span className="block text-[25px] font-extrabold leading-tight">
-                  Tap to Scan
-                  <br />
-                  QR Code
-                </span>
-                <span className="mt-1.5 block text-sm text-merchant-onAction">
-                  Tap anywhere to scan the customer&apos;s coupon
+              {/* จอที่มีจุด (>= 480px) ชิดซ้าย ไม่งั้นจัดกลาง · <br> ทำให้กล่องกว้างเท่าบรรทัดยาวสุด ไม่งั้นจัดกลางไม่มีผล */}
+              <span className="relative z-10 flex min-w-0 flex-auto justify-center min-[480px]:justify-start min-[480px]:pl-4">
+                <span className="min-w-0 max-w-[200px]">
+                  <span className="block text-[25px] font-extrabold leading-tight">
+                    Tap to Scan
+                    <br />
+                    QR Code
+                  </span>
+                  <span className="mt-1.5 block text-sm text-merchant-onAction">
+                    Tap anywhere to scan
+                    <br />
+                    the customer&apos;s coupon
+                  </span>
                 </span>
               </span>
             </button>
