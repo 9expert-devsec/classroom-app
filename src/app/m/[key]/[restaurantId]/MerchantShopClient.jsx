@@ -34,6 +34,18 @@ const NOT_FOUND_MSG = "Coupon not found. Check the code and try again.";
 const RECENT_MAX = 5;
 const POLL_MS = 30_000;
 
+// ลวดลายการ์ดสแกน: วงแหวน [รัศมี, ความทึบ] รอบไอคอน + จุดขั้นบันได (แถวบนยาวสุด ชิดขวา)
+const SCAN_RINGS = [
+  [70, 0.16],
+  [105, 0.11],
+  [142, 0.08],
+  [182, 0.06],
+  [226, 0.04],
+];
+const SCAN_DOTS = [6, 5, 4, 3].flatMap((count, row) =>
+  Array.from({ length: count }, (_, i) => ({ cx: 116 - i * 20, cy: 6 + row * 20 })),
+);
+
 // ปุ่ม back ของเครื่องบนจอที่ไม่ใช่ Screen 1 -> กลับ Screen 1 (ไม่ออกจากหน้า)
 // ออกจาก Screen 1 = push history 1 รายการ (URL เดิม + marker), กลับ Screen 1 ด้วยปุ่มในแอป = history.back() เก็บ marker คืน
 // มี marker ได้ไม่เกิน 1 รายการเสมอ · Next 14 restore เก็บ history.state ของเราไว้ (preserveCustomHistoryState)
@@ -402,14 +414,19 @@ export default function MerchantShopClient({ merchantKey, restaurant }) {
   }, [api, restaurant.id]);
 
   // เข้าจอ home ทุกทาง (เปิดหน้า / goHome / not found / error) = โหลดใหม่
-  // ระหว่างอยู่ home โหลดซ้ำทุก 30 วิ เฉพาะตอนจอถูกมองเห็น · ออกจาก home = หยุด
+  // ระหว่างอยู่ home โหลดซ้ำทุก 30 วิ และทันทีที่จอตื่น เฉพาะตอนจอถูกมองเห็น · ออกจาก home = หยุด
   useEffect(() => {
     if (view !== "home") return undefined;
     loadSummary();
-    const id = setInterval(() => {
+    const refreshIfVisible = () => {
       if (document.visibilityState === "visible") loadSummary();
-    }, POLL_MS);
-    return () => clearInterval(id);
+    };
+    const id = setInterval(refreshIfVisible, POLL_MS);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
   }, [view, loadSummary]);
 
   // กลับ Screen 1 — marker (ถ้ามี) ถูกเก็บคืนโดย effect ด้านล่างเมื่อ view เป็น home
@@ -550,21 +567,21 @@ export default function MerchantShopClient({ merchantKey, restaurant }) {
         {view === "home" ? (
           <div className="flex flex-col gap-4">
             <section
-              className="rounded-[18px] border border-merchant-border bg-white shadow-card"
+              className="flex flex-wrap items-center gap-3.5 rounded-[18px] border border-merchant-border bg-white px-4 py-3.5 shadow-card"
               data-testid="merchant-kpi"
             >
-              <div className="flex items-center gap-3 p-4">
+              <div className="flex min-w-0 flex-auto items-center gap-3">
                 <span
-                  className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl bg-merchant-lime text-merchant-navy"
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-merchant-lime text-merchant-navy"
                   aria-hidden="true"
                 >
                   <Ticket className="h-6 w-6" />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="text-sm font-bold text-merchant-navy">Redemptions Today</h2>
-                  <p className="mt-1 flex items-baseline gap-1.5">
+                  <h2 className="text-[13px] font-bold text-merchant-navy">Redemptions Today</h2>
+                  <p className="mt-0.5 flex items-baseline gap-1.5">
                     <span
-                      className="text-[44px] font-extrabold leading-none tabular-nums text-merchant-action"
+                      className="text-[36px] font-extrabold leading-none tabular-nums text-merchant-action"
                       data-testid="merchant-kpi-total"
                     >
                       {summary ? summary.total : "–"}
@@ -573,19 +590,22 @@ export default function MerchantShopClient({ merchantKey, restaurant }) {
                   </p>
                 </div>
               </div>
-              <div className="flex items-center justify-between gap-3 border-t border-merchant-divider px-4 py-3">
-                <p className="flex min-w-0 items-center gap-2 text-sm text-merchant-muted">
-                  <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    {summary?.fromYMD
-                      ? `Today, ${fmtDayShort(summary.fromYMD)} ${summary.fromYMD.slice(0, 4)}`
-                      : "Today"}
-                  </span>
+              {/* ขึ้นบรรทัดใหม่บนจอแคบ เส้นคั่นจะลอยอยู่ปลายแถว จึงแสดงเฉพาะจอที่พอวางแถวเดียว */}
+              <span
+                className="hidden w-px self-stretch bg-merchant-divider min-[460px]:block"
+                aria-hidden="true"
+              />
+              <div className="ml-auto flex shrink-0 flex-col items-end gap-2">
+                <p className="flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-merchant-muted">
+                  <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {summary?.fromYMD
+                    ? `Today, ${fmtDayShort(summary.fromYMD)} ${summary.fromYMD.slice(0, 4)}`
+                    : "Today"}
                 </p>
                 <Link
                   href={reportHref}
                   data-testid="merchant-view-report"
-                  className="flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-merchant-tintBorder bg-merchant-tint px-3 text-sm font-semibold text-merchant-action transition hover:border-merchant-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-merchant-action/40"
+                  className="flex min-h-10 items-center gap-1 whitespace-nowrap rounded-xl border border-merchant-tintBorder bg-merchant-tint px-3 text-sm font-semibold text-merchant-action transition hover:border-merchant-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-merchant-action/40"
                 >
                   View Report
                   <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -599,23 +619,41 @@ export default function MerchantShopClient({ merchantKey, restaurant }) {
               disabled={busy}
               aria-label="Tap to scan QR code"
               data-testid="merchant-scan"
-              className="relative flex min-h-[168px] w-full items-center gap-4 overflow-hidden rounded-[22px] bg-merchant-action p-5 text-left text-white shadow-md transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-merchant-action/40 focus-visible:ring-offset-2 disabled:opacity-60"
+              className="relative flex min-h-[160px] w-full items-center gap-4 overflow-hidden rounded-[22px] bg-merchant-action p-5 text-left text-white shadow-md transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-merchant-action/40 focus-visible:ring-offset-2 disabled:opacity-60"
             >
-              <span
-                className="pointer-events-none absolute -bottom-12 -right-12 h-24 w-24 rounded-full bg-merchant-nine/60"
-                aria-hidden="true"
-              />
-              <span
-                className="pointer-events-none absolute -right-10 -top-10 h-20 w-20 rounded-full bg-merchant-air/40"
-                aria-hidden="true"
-              />
-              <span
-                className="relative z-10 flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-white/15"
+              {/* ศูนย์กลางวงแหวน = กลางไอคอน: p-5 (20px) + ครึ่งของวงกลม 92px = 66px จากซ้าย, กลางการ์ดแนวตั้ง */}
+              <svg
+                className="pointer-events-none absolute left-[66px] top-1/2 h-[460px] w-[460px] -translate-x-1/2 -translate-y-1/2"
+                viewBox="-230 -230 460 460"
+                fill="none"
+                stroke="#fff"
+                strokeWidth="1.5"
                 aria-hidden="true"
               >
-                <ScanQrCode className="h-12 w-12" />
+                {SCAN_RINGS.map(([r, opacity]) => (
+                  <circle key={r} r={r} strokeOpacity={opacity} />
+                ))}
+              </svg>
+              {/* จอแคบกว่านี้ตัวหนังสือจะทับจุด (contrast ไม่ถึง 4.5:1 ตรงจุด) */}
+              <svg
+                className="pointer-events-none absolute bottom-3 right-3.5 hidden h-[72px] w-[120px] min-[480px]:block"
+                viewBox="0 0 120 72"
+                fill="#fff"
+                fillOpacity="0.16"
+                aria-hidden="true"
+              >
+                {SCAN_DOTS.map((d) => (
+                  <circle key={`${d.cx}-${d.cy}`} cx={d.cx} cy={d.cy} r="2" />
+                ))}
+              </svg>
+              <span
+                className="relative z-10 flex h-[92px] w-[92px] shrink-0 items-center justify-center rounded-full bg-white/[0.14] shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.35)]"
+                aria-hidden="true"
+              >
+                <ScanQrCode className="h-[54px] w-[54px]" />
               </span>
-              <span className="relative z-10 min-w-0">
+              <span className="relative z-10 my-2.5 w-px shrink-0 self-stretch bg-white/[0.28]" aria-hidden="true" />
+              <span className="relative z-10 min-w-0 max-w-[200px]">
                 <span className="block text-[25px] font-extrabold leading-tight">
                   Tap to Scan
                   <br />
