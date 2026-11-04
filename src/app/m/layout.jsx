@@ -30,12 +30,12 @@ const lineSeedSansTH = localFont({
 
 // ให้ทั้งหน้าเลื่อนเอง (document scroll) — root layout ล็อก body ไว้ (h-screen overflow-hidden)
 // data-merchant-shell ปลดล็อกนั้นเฉพาะหน้า /m (globals.css) · min-h-dvh ให้พื้นหลังเต็มจอเมื่อเนื้อหาสั้น
-// พื้นหลัง Cloud Base เฉพาะจอ home ของร้าน (data-merchant-home) — จออื่นยังเป็นสีเดิม
+// พื้นหลัง Cloud Base เฉพาะจอ home ของร้าน (data-merchant-home) และหน้าสรุป (data-merchant-report) — จออื่นยังเป็นสีเดิม
 export default function MerchantLayout({ children }) {
   return (
     <div
       data-merchant-shell=""
-      className={`${lineSeedSansTH.className} min-h-dvh bg-admin-bg text-admin-text [&:has([data-merchant-home])]:bg-merchant-cloud`}
+      className={`${lineSeedSansTH.className} min-h-dvh bg-admin-bg text-admin-text [&:has([data-merchant-home],[data-merchant-report])]:bg-merchant-cloud`}
     >
       <main style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom, 0px))" }}>
         {children}

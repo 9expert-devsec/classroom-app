@@ -5,8 +5,8 @@
 
 export const RANGES = [
   { key: "today", label: "Today" },
-  { key: "week", label: "This week" },
-  { key: "month", label: "This month" },
+  { key: "week", label: "This Week" },
+  { key: "month", label: "This Month" },
 ];
 
 export function rangeKeyOf(raw) {

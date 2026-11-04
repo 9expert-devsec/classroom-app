@@ -56,7 +56,9 @@ module.exports = {
   				successBg: '#E6F6EC',
   				tint: '#F1F6FF',
   				tintBorder: '#CFE0FF',
-  				onAction: '#E4EEFF'
+  				onAction: '#E4EEFF',
+  				segment: '#EAF0F8',
+  				chip: '#F3F6FA'
   			},
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
