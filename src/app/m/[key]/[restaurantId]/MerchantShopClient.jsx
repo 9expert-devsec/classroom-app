@@ -1,7 +1,8 @@
 "use client";
 
 // C3d: Merchant shop page — English only, mobile-first, no prices anywhere
-//   home     : Scan QR card, or enter code + Check (not found -> inline error), Recent redemptions + Usage summary
+//   home     : Redemptions Today + Scan card, or enter code + Check Code (not found -> inline error), Recent Redemptions
+//              ตัวเลขกับรายการมาจาก report?range=today ครั้งเดียว · รีเฟรชทุก 30 วิ เฉพาะตอนเห็นจอ home
 //   scanning : camera (@zxing/browser, same reader as the old ScanClient)
 //   result   : unused -> Found + Confirm redemption / used -> already used / cancelled / expired
 //   complete : Coupon redeemed + Scan next / View usage summary
@@ -10,21 +11,28 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
-  BarChart3,
+  ArrowUpRight,
   Ban,
+  CalendarDays,
   Check,
+  ChevronRight,
   CircleMinus,
+  Clock,
+  Keyboard,
   Loader2,
-  QrCode,
   ScanLine,
-  Search,
+  ScanQrCode,
+  Ticket,
   UtensilsCrossed,
 } from "lucide-react";
 
 import { ShopLogo } from "../ShopPickerClient";
+import { fmtDayShort, fmtTime } from "./report/reportFormat";
 import { optionGroupsOf } from "@/lib/lunchOptionGroups";
 
 const NOT_FOUND_MSG = "Coupon not found. Check the code and try again.";
+const RECENT_MAX = 5;
+const POLL_MS = 30_000;
 
 // ปุ่ม back ของเครื่องบนจอที่ไม่ใช่ Screen 1 -> กลับ Screen 1 (ไม่ออกจากหน้า)
 // ออกจาก Screen 1 = push history 1 รายการ (URL เดิม + marker), กลับ Screen 1 ด้วยปุ่มในแอป = history.back() เก็บ marker คืน
@@ -92,6 +100,48 @@ function Header({ restaurant, onBack, backDisabled }) {
       <ShopLogo src={restaurant.logo} alt={restaurant.name} size={48} />
       <h1 className="min-w-0 flex-1 truncate text-lg font-bold text-[#0d1b2a]">{restaurant.name}</h1>
     </div>
+  );
+}
+
+/** หัวจอ home เท่านั้น — จออื่นใช้ Header เดิม */
+function HomeHeader({ restaurant }) {
+  return (
+    <div className="flex items-center gap-3">
+      <ShopLogo src={restaurant.logo} alt={restaurant.name} size={52} />
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-[19px] font-bold text-merchant-navy">{restaurant.name}</h1>
+        <p className="text-[13px] text-merchant-muted">Coupon Redemption System</p>
+      </div>
+    </div>
+  );
+}
+
+/** แถวใน Recent Redemptions — r คือแถวของ report (ไม่มีข้อมูลเพิ่ม) */
+function RecentRow({ r }) {
+  return (
+    <li className="flex items-center gap-3 py-3">
+      <span
+        className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-merchant-successBg text-merchant-success"
+        aria-hidden="true"
+      >
+        <Check className="h-5 w-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-merchant-navy">
+          <span className="text-sm font-bold">{r.nickname || r.name || "-"}</span>
+          {r.nickname && r.name ? (
+            <span className="text-[13px] text-merchant-muted"> · {r.name}</span>
+          ) : null}
+        </p>
+        <p className="mt-0.5 font-mono text-[13px] text-merchant-muted">{r.code}</p>
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <span className="text-[13px] tabular-nums text-merchant-muted">{fmtTime(r.redeemedAt)}</span>
+        <span className="rounded-full bg-merchant-successBg px-2 py-0.5 text-xs font-semibold text-merchant-success">
+          Redeemed
+        </span>
+      </div>
+    </li>
   );
 }
 
@@ -292,7 +342,7 @@ function Scanner({ onCode, onCancel }) {
         <video ref={videoRef} className="aspect-square w-full object-cover" muted playsInline />
       </div>
       <p className="mt-3 text-center text-sm text-slate-500">
-        {err || "Point the camera at the learner's QR code"}
+        {err || "Point the camera at the customer's QR code"}
       </p>
       <div className="mt-4">
         <SecondaryButton onClick={onCancel}>Cancel</SecondaryButton>
@@ -310,7 +360,8 @@ export default function MerchantShopClient({ merchantKey, restaurant }) {
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [recent, setRecent] = useState([]);
+  const [summary, setSummary] = useState(null); // { total, rows, fromYMD, updatedAt } · null = ยังไม่เคยโหลดสำเร็จ
+  const summarySeq = useRef(0); // คำตอบเก่าที่มาช้าห้ามทับคำตอบใหม่
   const hasCode = code.trim() !== "";
   const reportHref = `/m/${merchantKey}/${restaurant.id}/report`;
 
@@ -332,20 +383,34 @@ export default function MerchantShopClient({ merchantKey, restaurant }) {
     [merchantKey],
   );
 
-  const loadRecent = useCallback(async () => {
+  const loadSummary = useCallback(async () => {
+    const seq = ++summarySeq.current;
     try {
       const data = await api(
-        `/api/merchant/lunch/recent?restaurantId=${encodeURIComponent(restaurant.id)}`,
+        `/api/merchant/lunch/report?restaurantId=${encodeURIComponent(restaurant.id)}&range=today`,
       );
-      setRecent(data.items || []);
+      if (seq !== summarySeq.current || typeof data.total !== "number") return;
+      setSummary({
+        total: data.total,
+        rows: (data.rows || []).slice(0, RECENT_MAX),
+        fromYMD: data.range?.fromYMD || "",
+        updatedAt: new Date().toISOString(),
+      });
     } catch {
-      // ตารางล่าสุดโหลดไม่ได้ไม่ต้องขึ้น error ใหญ่
+      // โหลดไม่ได้ -> คงข้อมูลล่าสุดไว้ (ยังไม่เคยโหลดได้ = แสดง "–" ไม่ใช่ 0)
     }
   }, [api, restaurant.id]);
 
+  // เข้าจอ home ทุกทาง (เปิดหน้า / goHome / not found / error) = โหลดใหม่
+  // ระหว่างอยู่ home โหลดซ้ำทุก 30 วิ เฉพาะตอนจอถูกมองเห็น · ออกจาก home = หยุด
   useEffect(() => {
-    loadRecent();
-  }, [loadRecent]);
+    if (view !== "home") return undefined;
+    loadSummary();
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") loadSummary();
+    }, POLL_MS);
+    return () => clearInterval(id);
+  }, [view, loadSummary]);
 
   // กลับ Screen 1 — marker (ถ้ามี) ถูกเก็บคืนโดย effect ด้านล่างเมื่อ view เป็น home
   const goHome = useCallback(() => {
@@ -353,8 +418,7 @@ export default function MerchantShopClient({ merchantKey, restaurant }) {
     setResult(null);
     setError("");
     setCode("");
-    loadRecent();
-  }, [loadRecent]);
+  }, []);
 
   /* ---- device back ---- */
   const viewRef = useRef(view);
@@ -469,140 +533,185 @@ export default function MerchantShopClient({ merchantKey, restaurant }) {
   const customer = result?.customer || null;
 
   return (
-    <div className="mx-auto w-full max-w-[520px] px-4 py-5">
-      <Header
-        restaurant={restaurant}
-        onBack={view === "home" ? null : goHome}
-        backDisabled={busy && view === "result"}
-      />
+    <div
+      data-merchant-home={view === "home" ? "" : undefined}
+      className="mx-auto w-full max-w-[520px] px-4 py-5"
+    >
+      {view === "home" ? (
+        <HomeHeader restaurant={restaurant} />
+      ) : (
+        <Header restaurant={restaurant} onBack={goHome} backDisabled={busy && view === "result"} />
+      )}
 
-      <div className="mt-5">
+      <div className={view === "home" ? "mt-4" : "mt-5"}>
         {view === "scanning" ? <Scanner onCode={onScanned} onCancel={goHome} /> : null}
 
         {/* Screen 1 — Scan (home) */}
         {view === "home" ? (
-          <>
+          <div className="flex flex-col gap-4">
+            <section
+              className="rounded-[18px] border border-merchant-border bg-white shadow-card"
+              data-testid="merchant-kpi"
+            >
+              <div className="flex items-center gap-3 p-4">
+                <span
+                  className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl bg-merchant-lime text-merchant-navy"
+                  aria-hidden="true"
+                >
+                  <Ticket className="h-6 w-6" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-bold text-merchant-navy">Redemptions Today</h2>
+                  <p className="mt-1 flex items-baseline gap-1.5">
+                    <span
+                      className="text-[44px] font-extrabold leading-none tabular-nums text-merchant-action"
+                      data-testid="merchant-kpi-total"
+                    >
+                      {summary ? summary.total : "–"}
+                    </span>
+                    <span className="text-sm text-merchant-muted">coupons</span>
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3 border-t border-merchant-divider px-4 py-3">
+                <p className="flex min-w-0 items-center gap-2 text-sm text-merchant-muted">
+                  <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {summary?.fromYMD
+                      ? `Today, ${fmtDayShort(summary.fromYMD)} ${summary.fromYMD.slice(0, 4)}`
+                      : "Today"}
+                  </span>
+                </p>
+                <Link
+                  href={reportHref}
+                  data-testid="merchant-view-report"
+                  className="flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-merchant-tintBorder bg-merchant-tint px-3 text-sm font-semibold text-merchant-action transition hover:border-merchant-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-merchant-action/40"
+                >
+                  View Report
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </div>
+            </section>
+
             <button
               type="button"
               onClick={startScan}
               disabled={busy}
+              aria-label="Tap to scan QR code"
               data-testid="merchant-scan"
-              className="flex w-full flex-col items-center rounded-2xl bg-gradient-to-br from-[#2486ff] to-[#005cff] px-4 pb-6 pt-7 text-white shadow-md transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#2486ff]/40 focus-visible:ring-offset-2 disabled:opacity-60"
+              className="relative flex min-h-[168px] w-full items-center gap-4 overflow-hidden rounded-[22px] bg-merchant-action p-5 text-left text-white shadow-md transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-merchant-action/40 focus-visible:ring-offset-2 disabled:opacity-60"
             >
-              <span className="relative flex h-24 w-24 items-center justify-center" aria-hidden="true">
-                <span className="absolute left-0 top-0 h-6 w-6 rounded-tl-lg border-l-[3px] border-t-[3px] border-white" />
-                <span className="absolute right-0 top-0 h-6 w-6 rounded-tr-lg border-r-[3px] border-t-[3px] border-white" />
-                <span className="absolute bottom-0 left-0 h-6 w-6 rounded-bl-lg border-b-[3px] border-l-[3px] border-white" />
-                <span className="absolute bottom-0 right-0 h-6 w-6 rounded-br-lg border-b-[3px] border-r-[3px] border-white" />
-                <ScanLine className="h-11 w-11" />
+              <span
+                className="pointer-events-none absolute -bottom-12 -right-12 h-24 w-24 rounded-full bg-merchant-nine/60"
+                aria-hidden="true"
+              />
+              <span
+                className="pointer-events-none absolute -right-10 -top-10 h-20 w-20 rounded-full bg-merchant-air/40"
+                aria-hidden="true"
+              />
+              <span
+                className="relative z-10 flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-white/15"
+                aria-hidden="true"
+              >
+                <ScanQrCode className="h-12 w-12" />
               </span>
-              <span className="mt-4 text-xl font-bold">Scan QR code</span>
-              <span className="mt-1 text-sm text-white/90">Point the camera at the learner&apos;s QR code</span>
+              <span className="relative z-10 min-w-0">
+                <span className="block text-[25px] font-extrabold leading-tight">
+                  Tap to Scan
+                  <br />
+                  QR Code
+                </span>
+                <span className="mt-1.5 block text-sm text-merchant-onAction">
+                  Tap anywhere to scan the customer&apos;s coupon
+                </span>
+              </span>
             </button>
 
-            <div className="mt-5 flex items-center gap-3" aria-hidden="true">
-              <span className="h-px flex-1 bg-black/10" />
-              <span className="text-xs font-medium text-slate-500">or enter the code manually</span>
-              <span className="h-px flex-1 bg-black/10" />
+            <div className="flex items-center gap-3" aria-hidden="true">
+              <span className="h-px flex-1 bg-merchant-border" />
+              <span className="text-[13px] text-merchant-muted">or enter the coupon code manually</span>
+              <span className="h-px flex-1 bg-merchant-border" />
             </div>
 
             <form
-              className="mt-4"
               onSubmit={(e) => {
                 e.preventDefault();
                 // Enter จากคีย์บอร์ดหรือเครื่องสแกนบาร์โค้ด (keyboard wedge: พิมพ์รหัสแล้วกด Enter) มาที่นี่
                 if (hasCode && !busy) lookup(code.trim(), "typed");
               }}
             >
-              <div className="relative">
-                <Search
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
+              <div className="flex items-center gap-2 rounded-2xl border border-merchant-border bg-white p-2 focus-within:border-merchant-action">
+                <Keyboard className="ml-1.5 h-5 w-5 shrink-0 text-merchant-muted" aria-hidden="true" />
+                <label htmlFor="merchant-code" className="sr-only">
+                  Coupon code
+                </label>
                 <input
+                  id="merchant-code"
                   value={code}
                   onChange={(e) => {
                     setCode(e.target.value);
                     if (error) setError("");
                   }}
                   placeholder="e.g. 9XP-Z6MW"
-                  aria-label="E-coupon code"
                   aria-invalid={error ? true : undefined}
                   autoCapitalize="characters"
                   autoComplete="off"
-                  className="h-[52px] w-full rounded-xl border border-black/10 bg-white pl-11 pr-14 font-mono text-base tracking-wider text-[#0d1b2a] outline-none placeholder:font-sans placeholder:tracking-normal focus:border-[#2486ff] focus:ring-2 focus:ring-[#2486ff]/20"
+                  className="h-12 min-w-0 flex-1 bg-transparent font-mono text-base tracking-wider text-merchant-navy outline-none placeholder:font-sans placeholder:tracking-normal placeholder:text-merchant-muted"
                 />
                 <button
-                  type="button"
-                  onClick={startScan}
-                  disabled={busy}
-                  aria-label="Scan QR code"
-                  className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-[#2486ff] hover:bg-[#2486ff]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2486ff]/40 disabled:opacity-50"
+                  type="submit"
+                  disabled={busy || !hasCode}
+                  data-testid="merchant-check"
+                  className="flex h-12 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-merchant-action px-4 text-sm font-semibold text-white transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-merchant-action/40 disabled:opacity-60"
                 >
-                  <QrCode className="h-5 w-5" />
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                  Check Code
                 </button>
               </div>
 
               <InlineError>{error}</InlineError>
-
-              <button
-                type="submit"
-                disabled={busy || !hasCode}
-                data-testid="merchant-check"
-                className={
-                  hasCode
-                    ? "mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#2486ff] text-base font-semibold text-white shadow-sm transition hover:bg-[#005cff] active:bg-[#005cff] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#2486ff]/40 disabled:opacity-60"
-                    : "mt-3 flex h-12 w-full items-center justify-center rounded-xl bg-slate-200 text-base font-semibold text-slate-500"
-                }
-              >
-                {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : null}
-                Check
-              </button>
             </form>
 
-            <div className="mt-8">
+            <section
+              className="rounded-[18px] border border-merchant-border bg-white px-4 pb-1 pt-2 shadow-card"
+              aria-labelledby="merchant-recent-title"
+            >
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-sm font-semibold text-slate-500">Recent redemptions</h2>
+                <h2
+                  id="merchant-recent-title"
+                  className="flex items-center gap-2 text-[17px] font-extrabold text-merchant-navy"
+                >
+                  <Clock className="h-5 w-5 text-merchant-action" aria-hidden="true" />
+                  Recent Redemptions
+                </h2>
                 <Link
                   href={reportHref}
                   data-testid="merchant-usage-summary"
-                  className="flex items-center gap-1.5 rounded-md text-sm font-semibold text-[#2486ff] hover:text-[#005cff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2486ff]/40"
+                  className="flex min-h-11 shrink-0 items-center gap-0.5 rounded-md text-sm font-semibold text-merchant-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-merchant-action/40"
                 >
-                  <BarChart3 className="h-4 w-4" aria-hidden="true" />
-                  Usage summary
+                  View All
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
-              <div className="mt-2 overflow-x-auto rounded-2xl border border-black/5 bg-white shadow-sm">
-                <table className="w-full text-left text-sm" data-testid="merchant-recent">
-                  <thead className="text-xs uppercase text-slate-400">
-                    <tr>
-                      <th className="px-3 py-2 font-medium">Time</th>
-                      <th className="px-3 py-2 font-medium">Nickname</th>
-                      <th className="px-3 py-2 font-medium">Name</th>
-                      <th className="px-3 py-2 font-medium">Code</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-black/5">
-                    {recent.map((r, i) => (
-                      <tr key={`${r.code}-${i}`}>
-                        <td className="whitespace-nowrap px-3 py-2 tabular-nums">{hm(r.usedAt)}</td>
-                        <td className="px-3 py-2">{r.nickname || "-"}</td>
-                        <td className="px-3 py-2">{r.name || "-"}</td>
-                        <td className="whitespace-nowrap px-3 py-2 font-mono">{r.code}</td>
-                      </tr>
-                    ))}
-                    {recent.length === 0 ? (
-                      <tr>
-                        <td colSpan={4} className="px-3 py-4 text-center text-slate-400">
-                          No redemptions yet today
-                        </td>
-                      </tr>
-                    ) : null}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </>
+              {summary?.rows.length ? (
+                <ul className="divide-y divide-merchant-divider" data-testid="merchant-recent">
+                  {summary.rows.map((r, i) => (
+                    <RecentRow key={`${r.code}-${i}`} r={r} />
+                  ))}
+                </ul>
+              ) : (
+                <p className="py-4 text-center text-sm text-merchant-muted" data-testid="merchant-recent-empty">
+                  {summary ? "No redemptions yet today" : "–"}
+                </p>
+              )}
+            </section>
+
+            {summary ? (
+              <p className="text-center text-xs text-merchant-muted" data-testid="merchant-updated">
+                Updated {fmtTime(summary.updatedAt)} · refreshes automatically
+              </p>
+            ) : null}
+          </div>
         ) : null}
 
         {view === "result" && result ? (

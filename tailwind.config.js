@@ -42,6 +42,22 @@ module.exports = {
   				text: '#0A1F33',
   				textMuted: '#4B5363'
   			},
+  			merchant: {
+  				nine: '#2486FF',
+  				action: '#005CFF',
+  				air: '#48B0FF',
+  				navy: '#0D1B2A',
+  				cloud: '#F8FAFD',
+  				lime: '#D4F73F',
+  				muted: '#4A5A6E',
+  				border: '#E3EAF4',
+  				divider: '#EEF2F8',
+  				success: '#167A43',
+  				successBg: '#E6F6EC',
+  				tint: '#F1F6FF',
+  				tintBorder: '#CFE0FF',
+  				onAction: '#E4EEFF'
+  			},
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {
