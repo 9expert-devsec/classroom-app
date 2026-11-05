@@ -78,7 +78,7 @@ function NicknameStep({ value, onChange, onSubmit }) {
           maxLength={NICKNAME_MAX}
           onChange={(e) => onChange(e.target.value)}
           onBlur={() => setTouched(true)}
-          placeholder="เช่น Bas"
+          placeholder="พิมพ์ชื่อเล่นภาษาอังกฤษ"
           autoComplete="nickname"
           aria-invalid={error || undefined}
           aria-describedby={error ? "lunch-nickname-error" : undefined}

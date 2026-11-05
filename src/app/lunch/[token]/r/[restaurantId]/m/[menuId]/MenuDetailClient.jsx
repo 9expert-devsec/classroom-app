@@ -495,7 +495,7 @@ export default function MenuDetailClient({
                 value={note}
                 maxLength={MAX_NOTE}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="เช่น ไม่เผ็ด ไม่ใส่ผัก"
+                placeholder="คำขอเพิ่มเติมถึงร้าน (ถ้ามี)"
                 rows={2}
                 className="mt-2 w-full resize-none rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-[14px] outline-none transition focus:border-[#2486ff] focus:ring-2 focus:ring-[#2486ff]/20"
               />
