@@ -22,6 +22,7 @@ import CouponStockLot, { lotNameKey } from "@/models/CouponStockLot";
 import LunchOrder from "@/models/LunchOrder";
 import { isYMD } from "@/lib/classDates";
 import { toBkkYMD } from "@/lib/lunchConfig";
+import { isStockCodeExpired, stockExpiredFilter, stockExpiryState } from "@/lib/couponStockCode";
 
 export const LOT_NAME_MAX = 100;
 export const LOT_ACTIONS = ["edit", "delete", "cancel"];
@@ -110,6 +111,40 @@ export async function classifyStockCodes(codes, todayYMD = toBkkYMD(new Date()),
     });
   }
   return out;
+}
+
+/** _id ของรหัสที่ "ไม่มารับ" และเลยวันหมดอายุแล้ว (แสดงเป็น หมดอายุ) ตามเงื่อนไข base เช่น { restaurant } */
+export async function findExpiredStaleIds(base, now = new Date()) {
+  const codes = await CouponStockCode.find({ ...base, status: "assigned", ...stockExpiredFilter(now) })
+    .select("_id status orderId expiresYMD")
+    .lean();
+  const info = await classifyStockCodes(codes, toBkkYMD(now));
+  return codes
+    .filter((c) => {
+      const staleAssigned = !!info.get(idStr(c._id))?.staleAssigned;
+      return stockExpiryState(c, { staleAssigned, now }) === "expired";
+    })
+    .map((c) => c._id);
+}
+
+/**
+ * ประวัติ "ไม่มารับ" ของรหัสที่รับคืนเข้าคลังไปแล้ว (ใบเดิมคง stockCodeId + couponNotCollectedAt ไว้)
+ * คืน Map<codeId, { name, dayYMD }> — ใบล่าสุดของแต่ละรหัส
+ */
+export async function notCollectedHistory(codeIds) {
+  const ids = Array.isArray(codeIds) ? codeIds : [];
+  if (ids.length === 0) return new Map();
+  const orders = await LunchOrder.find({
+    stockCodeId: { $in: ids },
+    couponNotCollectedAt: { $ne: null },
+    status: { $ne: "cancelled" },
+  })
+    .select("stockCodeId dayYMD holderName nickname")
+    .sort({ dayYMD: 1 })
+    .lean();
+  return new Map(
+    orders.map((o) => [idStr(o.stockCodeId), { name: o.holderName || o.nickname || "", dayYMD: o.dayYMD || "" }]),
+  );
 }
 
 /* ---------------- return to stock (R5-2) ---------------- */
@@ -634,6 +669,7 @@ export async function releaseStaleCodes({ lotId, codeIds, by = "" }) {
       else if (idStr(c.lotId) !== idStr(lot._id)) offenders.push({ codeId: id, code: c.code, reason: "other_lot" });
       else if (c.status !== "assigned") offenders.push({ codeId: id, code: c.code, reason: c.status });
       else if (!i?.staleAssigned) offenders.push({ codeId: id, code: c.code, reason: "not_stale" });
+      else if (isStockCodeExpired(c)) offenders.push({ codeId: id, code: c.code, reason: "expired" });
     }
     if (offenders.length) {
       throw new LotWriteError(

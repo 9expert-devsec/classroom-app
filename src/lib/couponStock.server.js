@@ -13,6 +13,8 @@
 
 import CouponStockCode from "@/models/CouponStockCode";
 import { returnCodeToStock } from "@/lib/couponStockLots.server";
+import { stockNotExpiredFilter } from "@/lib/couponStockCode";
+import { lunchNow } from "@/lib/lunchClock.server";
 
 /* ---------------- code normalisation ---------------- */
 
@@ -35,12 +37,19 @@ export class CouponStockError extends Error {
 
 /* ---------------- read ---------------- */
 
+// เงื่อนไขเดียวของ "ใบที่หยิบได้" — countAvailable กับ assignCode ต้องตรงกันเสมอ
+function pickableFilter(restaurantId, dayYMD) {
+  return {
+    restaurant: restaurantId,
+    status: "available",
+    ...stockNotExpiredFilter(lunchNow(), dayYMD),
+  };
+}
+
 /** จำนวนคูปองที่ยังใช้ได้จริงของร้านนั้น ณ วันนั้น (ยังไม่หมดอายุ) */
 export async function countAvailable(restaurantId, dayYMD) {
   if (!restaurantId) return 0;
-  const q = { restaurant: restaurantId, status: "available" };
-  if (dayYMD) q.expiresYMD = { $gte: String(dayYMD).slice(0, 10) };
-  return CouponStockCode.countDocuments(q);
+  return CouponStockCode.countDocuments(pickableFilter(restaurantId, dayYMD));
 }
 
 /* ---------------- lifecycle ---------------- */
@@ -53,12 +62,6 @@ export async function countAvailable(restaurantId, dayYMD) {
 export async function assignCode({ restaurantId, dayYMD, orderId, session }) {
   if (!restaurantId) return null;
 
-  const filter = {
-    restaurant: restaurantId,
-    status: "available",
-  };
-  if (dayYMD) filter.expiresYMD = { $gte: String(dayYMD).slice(0, 10) };
-
   const opts = {
     sort: { expiresYMD: 1, createdAt: 1 },
     returnDocument: "after",
@@ -67,7 +70,7 @@ export async function assignCode({ restaurantId, dayYMD, orderId, session }) {
   if (session) opts.session = session;
 
   return CouponStockCode.findOneAndUpdate(
-    filter,
+    pickableFilter(restaurantId, dayYMD),
     {
       $set: {
         status: "assigned",

@@ -10,14 +10,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, Loader2, RotateCcw } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import {
-  lotLabel,
-  safeJson,
-  STALE_ASSIGNED_LABEL,
-  STALE_ASSIGNED_STYLE,
-  STATUS_LABELS,
-  STATUS_STYLES,
-} from "./stockUi";
+import { bookingHistoryLabel, lotLabel, rowStatusBadge, safeJson } from "./stockUi";
 
 const MAX_TEXT = 500;
 
@@ -60,13 +53,10 @@ const KINDS = {
 };
 
 function StatusBadge({ row }) {
+  const badge = rowStatusBadge(row);
   return (
-    <span
-      className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-        row.staleAssigned ? STALE_ASSIGNED_STYLE : STATUS_STYLES[row.status] || ""
-      }`}
-    >
-      {row.staleAssigned ? STALE_ASSIGNED_LABEL : STATUS_LABELS[row.status] || row.status}
+    <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge.cls}`}>
+      {badge.label}
     </span>
   );
 }
@@ -146,6 +136,9 @@ export default function CodeActionDialog({ kind, row, onClose, onDone }) {
           <div className="break-words text-xs text-admin-textMuted">
             ล็อต {lotLabel(row.importBatch)} · หมดอายุ {row.expiresYMD || "—"}
           </div>
+          {row.bookingHistory && (
+            <div className="break-words text-xs text-admin-textMuted">{bookingHistoryLabel(row.bookingHistory)}</div>
+          )}
         </div>
 
         {kind === "void" && (

@@ -72,7 +72,7 @@ export default function StockKpis({ summary }) {
         icon={AlertCircle}
         tone="red"
         label="หมดอายุ"
-        value={s?.expiredStillAvailable}
+        value={s ? by.expired : null}
         caption="คูปองที่หมดอายุแล้วและยังไม่ได้ใช้"
       />
       <KpiCard

@@ -19,6 +19,7 @@ import {
   lotKey,
   lotLabel,
   saveLotView,
+  STATUS_STYLES,
 } from "./stockUi";
 
 // R5-3c: soonest expiry first, then name (the table filter and import drawer use the same order)
@@ -33,7 +34,7 @@ export function sortLots(batches) {
 // progress bar on a lot card = out of stock through an order
 // (assigned + handed out + awaiting return); void is neither
 export function lotUsed(b) {
-  return (b.assigned || 0) + (b.handedOut || 0) + (b.awaitingReturn || 0);
+  return (b.assigned || 0) + (b.expiredBooked || 0) + (b.handedOut || 0) + (b.awaitingReturn || 0);
 }
 
 // R5-3b: ใส่จุดตัดบรรทัด (<wbr>) หลัง - _ / . — ชื่ออย่าง "DEV-FIXTURE-P3F" จะไม่ขาดกลางคำ
@@ -104,7 +105,7 @@ function LotMenu({ b, onAction }) {
 }
 
 // R5-3i: ตัวเลขบนการ์ดไม่ซ้อนกัน — รวมกันได้เท่าจำนวนทั้งหมดของล็อต
-//   พร้อมใช้ + รอส่งมอบ + ส่งมอบแล้ว (3 ช่อง) + ไม่มารับ + รอคืน (ชิป "ต้องจัดการ") + ยกเลิก (ท้ายบรรทัดวันที่)
+//   พร้อมใช้ + รอส่งมอบ + ส่งมอบแล้ว (3 ช่อง) + ไม่มารับ + รอคืน (ชิป "ต้องจัดการ") + หมดอายุ + ยกเลิก (ท้ายบรรทัดวันที่)
 export function lotCounts(b) {
   const stale = staleCount(b);
   return {
@@ -113,6 +114,7 @@ export function lotCounts(b) {
     handedOut: b.handedOut || 0,
     notCollected: stale,
     awaitingReturn: b.awaitingReturn || 0,
+    expired: b.expired || 0,
     voided: b.voided || 0,
   };
 }
@@ -135,6 +137,7 @@ function LotCard({ b, today, active, highlight, onClick, onAction, onShowAwaitin
   const c = lotCounts(b);
   const canReleaseStale = c.notCollected > 0 && !!b.lotId && !!onAction;
   const canShowAwaiting = c.awaitingReturn > 0 && !!onShowAwaiting;
+  const needsAction = c.notCollected > 0 || c.awaitingReturn > 0;
   const cancelled = isLotCancelled(b);
   const exp = expiryStatus(today, b.expiresYMD);
   const pill = lotPill(b, exp);
@@ -225,9 +228,9 @@ function LotCard({ b, today, active, highlight, onClick, onAction, onShowAwaitin
 
       {/* R5-3i: ต้องจัดการ — แสดงเฉพาะที่มี (ไม่มีอะไรก็ยังกินที่ การ์ดสูงเท่ากัน) */}
       <div className="flex min-h-[2rem] flex-wrap items-center gap-1.5 border-t border-admin-border/60 px-4 py-1.5">
-        {c.notCollected > 0 || c.awaitingReturn > 0 ? (
+        {needsAction || c.expired > 0 ? (
           <>
-            <span className="text-[11px] text-admin-textMuted">ต้องจัดการ</span>
+            {needsAction && <span className="text-[11px] text-admin-textMuted">ต้องจัดการ</span>}
             {c.notCollected > 0 &&
               (canReleaseStale ? (
                 <ActionChip
@@ -254,6 +257,12 @@ function LotCard({ b, today, active, highlight, onClick, onAction, onShowAwaitin
                   รอคืน {c.awaitingReturn}
                 </span>
               ))}
+            {/* ไม่มีอะไรให้จัดการ — บอกจำนวนเฉย ๆ จึงไม่ใช่ปุ่ม */}
+            {c.expired > 0 && (
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_STYLES.expired}`}>
+                หมดอายุ {c.expired}
+              </span>
+            )}
           </>
         ) : (
           <span className="invisible text-[11px]" aria-hidden>

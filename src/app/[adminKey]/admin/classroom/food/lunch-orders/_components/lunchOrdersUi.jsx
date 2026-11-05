@@ -121,6 +121,19 @@ function shortDMY(ymd) {
   return y && m && d ? `${d}/${m}/${y}` : "";
 }
 
+// R3: รหัสที่รอส่งมอบเลยวันหมดอายุแล้ว (row.stockCodeExpired) — เตือนเท่านั้น ส่งมอบได้ตามเดิม
+export function StockExpiredBadge({ row }) {
+  if (!row?.stockCodeExpired) return null;
+  return (
+    <span
+      className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700"
+      title="เลยวันหมดอายุแล้ว — ตรวจสอบก่อนส่งมอบ"
+    >
+      หมดอายุ
+    </span>
+  );
+}
+
 export function CodeCell({ row }) {
   if (!row.couponCode) return <span className="text-admin-textMuted">-</span>;
   // ข้อมูลเก่าที่ไม่มี couponCodeState แต่ void แล้ว -> แสดงแบบ voided

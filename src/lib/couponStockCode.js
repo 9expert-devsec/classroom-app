@@ -1,6 +1,7 @@
 // src/lib/couponStockCode.js
 // กติกาของรหัสคูปอง stock ที่ต้องเหมือนกันทั้ง client (ตัวนับสด) และ server (import)
 // ไฟล์นี้ใช้ได้ทั้ง client และ server — ห้าม import อะไรที่เป็น Node-only / model
+import { toBkkYMD } from "@/lib/lunchConfig";
 
 // ตัดช่องว่างทั้งหมด (รวมที่แปะมาจาก Excel) แล้วทำเป็นตัวใหญ่
 export function normalizeStockCode(raw) {
@@ -14,6 +15,46 @@ export const STOCK_CODE_REGEX = /^[A-Z0-9-]{4,40}$/;
 
 export function isValidStockCode(raw) {
   return STOCK_CODE_REGEX.test(normalizeStockCode(raw));
+}
+
+/* ---------------- expiry (คำนวณตอนอ่าน ไม่เขียนลง DB) ---------------- */
+
+// ใช้ได้ถึงสิ้นวันหมดอายุ: หมดอายุเมื่อ expiresYMD < วันนี้ เทียบเป็นวันที่ตามเวลาไทย ไม่ใช่ instant UTC
+// ทุกที่ที่ตัดสินวันหมดอายุของรหัส stock ต้องผ่านชุดนี้ — แก้วันหมดอายุล็อตแล้วรหัสจึงกลับมาใช้ได้เอง
+
+export function isStockCodeExpired(code, now = new Date()) {
+  const ymd = code?.expiresYMD;
+  return !!ymd && ymd < toBkkYMD(now);
+}
+
+/** Mongo filter: รหัสที่หมดอายุแล้ว */
+export function stockExpiredFilter(now = new Date()) {
+  return { expiresYMD: { $lt: toBkkYMD(now) } };
+}
+
+/** Mongo filter: รหัสที่ยังไม่หมดอายุ · dayYMD = ต้องใช้ได้ถึงวันนั้นด้วย (วันอบรมของออเดอร์) */
+export function stockNotExpiredFilter(now = new Date(), dayYMD = "") {
+  const today = toBkkYMD(now);
+  const day = String(dayYMD || "").slice(0, 10);
+  return { expiresYMD: { $gte: day > today ? day : today } };
+}
+
+/** aggregate expression: รหัสที่หมดอายุแล้ว */
+export function stockExpiredExpr(now = new Date()) {
+  return { $lt: ["$expiresYMD", toBkkYMD(now)] };
+}
+
+/**
+ * สถานะหมดอายุของรหัสที่ยังไม่ได้ส่งมอบ (R3)
+ *   "expired" : available / ไม่มารับ (staleAssigned) ที่เลยวันหมดอายุ -> แสดง "หมดอายุ"
+ *   "warning" : รอส่งมอบ ที่เลยวันหมดอายุ -> คงสถานะเดิม + ป้ายเตือน
+ *   ""        : ไม่เกี่ยว — ส่งมอบแล้ว / รอคืน / ยกเลิก ไม่ถูกเปลี่ยนป้ายตามวันหมดอายุ
+ */
+export function stockExpiryState(code, { staleAssigned = false, now = new Date() } = {}) {
+  if (!isStockCodeExpired(code, now)) return "";
+  if (code.status === "available") return "expired";
+  if (code.status === "assigned") return staleAssigned ? "expired" : "warning";
+  return "";
 }
 
 // จำนวนรหัสสูงสุดต่อการนำเข้า 1 ครั้ง

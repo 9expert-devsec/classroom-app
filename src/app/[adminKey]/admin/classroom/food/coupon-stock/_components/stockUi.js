@@ -3,12 +3,13 @@ import { bangkokYMD, diffDaysYMD_BKK } from "@/lib/classDates";
 
 export const EXPIRING_DAYS = 7;
 
-// real CouponStockCode.status values, in tab order
+// tab order: real CouponStockCode.status values + "expired" (คำนวณตอนอ่าน ไม่มีใน DB)
 export const STATUS_ORDER = [
   "available",
   "assigned",
   "handed_out",
   "awaiting_return",
+  "expired",
   "void",
 ];
 
@@ -19,6 +20,7 @@ export const STATUS_LABELS = {
   assigned: "รอส่งมอบ",
   handed_out: "ส่งมอบแล้ว",
   awaiting_return: "รอคืน",
+  expired: "หมดอายุ",
   void: "ยกเลิก",
 };
 
@@ -31,8 +33,21 @@ export const STATUS_STYLES = {
   assigned: "bg-blue-100 text-blue-700",
   handed_out: "bg-violet-100 text-violet-700",
   awaiting_return: "bg-amber-100 text-amber-700",
+  expired: "bg-red-100 text-red-700",
   void: "bg-slate-200 text-slate-600",
 };
+
+// ป้ายเดียวต่อรหัส — หมดอายุ (R3) ก่อน ไม่มารับ ก่อนสถานะจริง
+export function rowStatusBadge(row) {
+  if (row.expired) return { label: STATUS_LABELS.expired, cls: STATUS_STYLES.expired };
+  if (row.staleAssigned) return { label: STALE_ASSIGNED_LABEL, cls: STALE_ASSIGNED_STYLE };
+  return { label: STATUS_LABELS[row.status] || row.status, cls: STATUS_STYLES[row.status] || "" };
+}
+
+// ประวัติการจองของรหัสที่หมดอายุ (row.bookingHistory จาก server)
+export function bookingHistoryLabel({ name, dayYMD }) {
+  return [name && `เคยจองให้ ${name}`, dayYMD && `วันที่ ${dayYMD}`, "ไม่มารับ"].filter(Boolean).join(" · ");
+}
 
 // lot card key = importBatch + expiresYMD (the summary takes both from the lot doc);
 // R5: cards also carry lotId / lotStatus / buckets
@@ -43,14 +58,14 @@ export function isLotCancelled(b) {
 }
 
 /**
- * R5-3c: ล็อต "ใช้งานอยู่" = ไม่ถูกยกเลิก และยังมีรหัสที่ยังไม่จบ (พร้อมใช้ / รอส่งมอบ / ไม่มารับ / รอคืน) อย่างน้อย 1 ใบ
+ * R5-3c: ล็อต "ใช้งานอยู่" = ไม่ถูกยกเลิก และยังมีรหัสที่ยังไม่จบ (พร้อมใช้ / รอส่งมอบ / ไม่มารับ / หมดอายุ / รอคืน) อย่างน้อย 1 ใบ
  * นอกนั้น "ปิดแล้ว" (ยกเลิกแล้ว หรือส่งมอบ/ยกเลิกรายใบหมดทุกใบ)
  *   - หมดอายุแต่ยังมีใบพร้อมใช้ = ใช้งานอยู่ (ให้แอดมินเห็นแล้วยกเลิก)
  *   - ยกเลิกแล้วแต่ยังมีใบจอง = ปิดแล้ว (Counter ทำต่อจากหน้า tracking)
  */
 export function isLotActive(b) {
   if (!b || isLotCancelled(b)) return false;
-  return (b.available || 0) + (b.assigned || 0) + (b.awaitingReturn || 0) > 0;
+  return (b.available || 0) + (b.assigned || 0) + (b.expired || 0) + (b.awaitingReturn || 0) > 0;
 }
 
 // มุมมองของแถวการ์ดล็อต — จำต่อผู้ใช้ใน localStorage

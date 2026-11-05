@@ -647,6 +647,11 @@ export default function LunchOrdersPage() {
           <div className="mt-2">
             <CouponCode code={stockAction.row.couponCode} size="table" />
           </div>
+          {stockAction.kind === "handout" && stockAction.row.stockCodeExpired ? (
+            <p className="mt-2 text-sm font-semibold text-red-600">
+              คูปองนี้เลยวันหมดอายุแล้ว — ตรวจสอบก่อนส่งมอบ
+            </p>
+          ) : null}
         </ConfirmModal>
       ) : null}
     </div>

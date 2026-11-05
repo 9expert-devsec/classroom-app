@@ -23,6 +23,7 @@ import { rowActions } from "@/lib/lunchActions.server";
 import { classDayIndexOf } from "@/lib/lunchChoice";
 import { getFoodChoicesForRange, foodChoiceKey } from "@/lib/foodChoice.server";
 import { couponCodeStateOf } from "@/lib/lunchCodeState";
+import { isStockCodeExpired } from "@/lib/couponStockCode";
 import { cancelReasonLabel } from "@/lib/lunchCancelReasons";
 
 export const ORDER_ROW_FIELDS =
@@ -70,7 +71,7 @@ export async function buildOrderRows({ rows, context, now, classById = null }) {
     ...new Set([...rows, ...context].map((o) => o.stockCodeId).filter(Boolean).map(String)),
   ];
   const stockDocs = stockIds.length
-    ? await CouponStockCode.find({ _id: { $in: stockIds } }).select("status orderId code").lean()
+    ? await CouponStockCode.find({ _id: { $in: stockIds } }).select("status orderId code expiresYMD").lean()
     : [];
   const stockById = new Map(stockDocs.map((d) => [String(d._id), d]));
 
@@ -185,6 +186,8 @@ export async function buildOrderRows({ rows, context, now, classById = null }) {
       couponSource: o.couponCode ? getOrderCouponSource(o) : "",
       usesCouponStock: !!o.usesCouponStock,
       stockStatus: rowStockStatus,
+      // R3: รหัสที่รอส่งมอบเลยวันหมดอายุแล้ว — เตือน Counter เท่านั้น ไม่กันการส่งมอบ
+      stockCodeExpired: rowStockStatus === "assigned" && isStockCodeExpired(codeDoc, now),
       // R2a-3: held / awaiting_return / returned / released / voided (null = ไม่มีรหัส)
       // R5-3e: + not_collected (ไม่มารับคูปอง — รับคืนเข้าคลังแล้ว) พร้อมวันที่รับคืน
       couponCodeState: codeState,

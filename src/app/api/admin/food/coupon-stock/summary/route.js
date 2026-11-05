@@ -12,6 +12,7 @@ import { requirePerm } from "@/lib/adminAuth.server";
 import { PERM } from "@/lib/acl";
 import { toBkkYMD } from "@/lib/lunchConfig";
 import { addDaysYMD_BKK } from "@/lib/classDates";
+import { stockExpiredExpr, stockExpiryState } from "@/lib/couponStockCode";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,8 @@ export async function GET(req) {
       .lean();
     if (!restaurant) return jsonError("ไม่พบร้านอาหาร", 404);
 
-    const today = toBkkYMD(new Date());
+    const now = new Date();
+    const today = toBkkYMD(now);
     const in7 = addDaysYMD_BKK(today, 7);
 
     // R5-2: ล็อตเป็นตัวตั้ง (ชื่อ / วันหมดอายุ / สถานะ จากเอกสารล็อต)
@@ -46,6 +48,8 @@ export async function GET(req) {
     // ใบ available ของล็อตที่ถูกยกเลิกไม่นับเป็นของพร้อมใช้ (ปกติถูก void ไปแล้ว — กันไว้อีกชั้น)
     const inCancelledLot = { $in: ["$lotId", cancelledLotIds] };
     const isLiveAvailable = { $and: [isAvailable, { $not: [inCancelledLot] }] };
+    const isExpired = stockExpiredExpr(now);
+    const isNotExpired = { $not: [isExpired] };
 
     // นับทุกอย่างใน aggregate เดียว
     const [facets] = await CouponStockCode.aggregate([
@@ -55,7 +59,15 @@ export async function GET(req) {
           byStatus: [
             {
               $group: {
-                _id: { $cond: [{ $and: [isAvailable, inCancelledLot] }, "__cancelled_lot", "$status"] },
+                _id: {
+                  $switch: {
+                    branches: [
+                      { case: { $and: [isAvailable, inCancelledLot] }, then: "__cancelled_lot" },
+                      { case: { $and: [isAvailable, isExpired] }, then: "expired" },
+                    ],
+                    default: "$status",
+                  },
+                },
                 n: { $sum: 1 },
               },
             },
@@ -67,7 +79,7 @@ export async function GET(req) {
                 availableNotExpired: {
                   $sum: {
                     $cond: [
-                      { $and: [isLiveAvailable, { $gte: ["$expiresYMD", today] }] },
+                      { $and: [isLiveAvailable, isNotExpired] },
                       1,
                       0,
                     ],
@@ -76,7 +88,7 @@ export async function GET(req) {
                 expiredStillAvailable: {
                   $sum: {
                     $cond: [
-                      { $and: [isLiveAvailable, { $lt: ["$expiresYMD", today] }] },
+                      { $and: [isLiveAvailable, isExpired] },
                       1,
                       0,
                     ],
@@ -88,7 +100,7 @@ export async function GET(req) {
                       {
                         $and: [
                           isLiveAvailable,
-                          { $gte: ["$expiresYMD", today] },
+                          isNotExpired,
                           { $lte: ["$expiresYMD", in7] },
                         ],
                       },
@@ -111,7 +123,8 @@ export async function GET(req) {
                   expiresYMD: { $cond: [{ $ifNull: ["$lotId", false] }, null, "$expiresYMD"] },
                 },
                 total: { $sum: 1 },
-                available: { $sum: { $cond: [isAvailable, 1, 0] } },
+                available: { $sum: { $cond: [{ $and: [isAvailable, isNotExpired] }, 1, 0] } },
+                expiredAvailable: { $sum: { $cond: [{ $and: [isAvailable, isExpired] }, 1, 0] } },
                 assigned: {
                   $sum: { $cond: [{ $eq: ["$status", "assigned"] }, 1, 0] },
                 },
@@ -148,6 +161,7 @@ export async function GET(req) {
       handed_out: 0,
       awaiting_return: 0,
       void: 0,
+      expired: 0,
     };
     for (const r of byStatusRows) {
       if (r._id in byStatus) byStatus[r._id] = r.n;
@@ -155,15 +169,20 @@ export async function GET(req) {
 
     // bucket ต่อล็อต: นอกจาก assigned ตัดสินจากสถานะได้เลย · assigned ต้องดูวันอบรมของออเดอร์
     const assignedCodes = await CouponStockCode.find({ restaurant: restaurant._id, status: "assigned" })
-      .select("_id status orderId lotId")
+      .select("_id status orderId lotId expiresYMD")
       .lean();
     const assignedInfo = await classifyStockCodes(assignedCodes, today);
-    const assignedByLot = new Map(); // lotKey -> { active, stale }
+    const assignedByLot = new Map(); // lotKey -> { active, stale, expired }
     for (const c of assignedCodes) {
       const k = String(c.lotId || "");
-      if (!assignedByLot.has(k)) assignedByLot.set(k, { active: 0, stale: 0 });
-      const i = assignedInfo.get(String(c._id));
-      if (i?.staleAssigned) assignedByLot.get(k).stale += 1;
+      if (!assignedByLot.has(k)) assignedByLot.set(k, { active: 0, stale: 0, expired: 0 });
+      const staleAssigned = !!assignedInfo.get(String(c._id))?.staleAssigned;
+      // R3: ไม่มารับ + เลยวันหมดอายุ = หมดอายุ · รอส่งมอบที่เลยวันหมดอายุยังนับเป็น รอส่งมอบ
+      if (stockExpiryState(c, { staleAssigned, now }) === "expired") {
+        assignedByLot.get(k).expired += 1;
+        byStatus.assigned -= 1;
+        byStatus.expired += 1;
+      } else if (staleAssigned) assignedByLot.get(k).stale += 1;
       else assignedByLot.get(k).active += 1;
     }
 
@@ -171,13 +190,16 @@ export async function GET(req) {
       .map((b) => {
         const lotId = b._id.lotId ? String(b._id.lotId) : null;
         const lot = lotId ? lotById.get(lotId) : null;
-        const a = assignedByLot.get(lotId || "") || { active: 0, stale: 0 };
+        const a = assignedByLot.get(lotId || "") || { active: 0, stale: 0, expired: 0 };
         return {
           importBatch: lot ? lot.name || "" : b._id.batch || "",
           expiresYMD: lot ? lot.expiresYMD || "" : b._id.expiresYMD || "",
           total: b.total,
           available: b.available,
-          assigned: b.assigned,
+          assigned: b.assigned - a.expired,
+          // R3: พร้อมใช้ + ไม่มารับ ที่เลยวันหมดอายุ · expiredBooked = ส่วนที่เคยจองออกจากคลังไปแล้ว
+          expired: b.expiredAvailable + a.expired,
+          expiredBooked: a.expired,
           handedOut: b.handedOut,
           awaitingReturn: b.awaitingReturn,
           voided: b.voided,
@@ -186,7 +208,7 @@ export async function GET(req) {
           lotId,
           lotStatus: lot?.status || "",
           buckets: {
-            unused: b.available + a.stale,
+            unused: b.available + b.expiredAvailable + a.stale + a.expired,
             void: b.voided,
             active: a.active,
             used: b.handedOut + b.awaitingReturn,

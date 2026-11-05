@@ -29,6 +29,7 @@ import {
   hasActions,
   sourceLabel,
   statusNote,
+  StockExpiredBadge,
 } from "./lunchOrdersUi";
 
 function Section({ Icon, title, children }) {
@@ -265,6 +266,11 @@ export default function OrderDrawer({
             </Field>
             <Field Icon={Hand} label="เวลาส่งมอบ">
               <span className="tabular-nums">{row.handedOutHM || "-"}</span>
+              {row.stockCodeExpired ? (
+                <span className="ml-2">
+                  <StockExpiredBadge row={row} />
+                </span>
+              ) : null}
             </Field>
             <Field Icon={UserRound} label="ส่งมอบโดย">
               {row.handedOutBy || "-"}

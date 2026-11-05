@@ -15,6 +15,7 @@ import {
 } from "@/lib/lunchAdmin.server";
 import { lunchNow } from "@/lib/lunchClock.server";
 import { getOrderCouponSource } from "@/lib/lunchCouponSource";
+import { isStockCodeExpired } from "@/lib/couponStockCode";
 
 export const dynamic = "force-dynamic";
 
@@ -34,30 +35,35 @@ export async function GET(req) {
 
     const stockIds = orders.map((o) => o.stockCodeId).filter(Boolean);
     const stockDocs = stockIds.length
-      ? await CouponStockCode.find({ _id: { $in: stockIds } }).select("status").lean()
+      ? await CouponStockCode.find({ _id: { $in: stockIds } }).select("status expiresYMD").lean()
       : [];
-    const stockStatus = new Map(stockDocs.map((d) => [String(d._id), d.status]));
+    const stockById = new Map(stockDocs.map((d) => [String(d._id), d]));
 
-    const items = orders.map((o) => ({
-      orderId: String(o._id),
-      classId: String(o.classId),
-      studentId: String(o.studentId),
-      dayYMD: o.dayYMD,
-      name: o.holderName || "",
-      nickname: o.nickname || "",
-      className: o.courseName || "",
-      room: o.roomName || "",
-      restaurantName: o.restaurantName || "",
-      status: computeStatus(o, now),
-      couponCode: o.couponCode || "",
-      // ยังไม่ยืนยัน = "" · ยืนยันแล้วตัดสินจากออเดอร์ (ร้าน stock ออก e-coupon แทนได้)
-      couponSource: o.couponCode ? getOrderCouponSource(o) : "",
-      couponVoided: !!o.couponVoidedAt,
-      stockStatus: o.stockCodeId ? stockStatus.get(String(o.stockCodeId)) || "" : "",
-      handedOutAt: o.handedOutAt || null,
-      handedOutBy: o.handedOutBy || "",
-      deadlineAt: o.deadlineAt || null,
-    }));
+    const items = orders.map((o) => {
+      const code = o.stockCodeId ? stockById.get(String(o.stockCodeId)) : null;
+      return {
+        orderId: String(o._id),
+        classId: String(o.classId),
+        studentId: String(o.studentId),
+        dayYMD: o.dayYMD,
+        name: o.holderName || "",
+        nickname: o.nickname || "",
+        className: o.courseName || "",
+        room: o.roomName || "",
+        restaurantName: o.restaurantName || "",
+        status: computeStatus(o, now),
+        couponCode: o.couponCode || "",
+        // ยังไม่ยืนยัน = "" · ยืนยันแล้วตัดสินจากออเดอร์ (ร้าน stock ออก e-coupon แทนได้)
+        couponSource: o.couponCode ? getOrderCouponSource(o) : "",
+        couponVoided: !!o.couponVoidedAt,
+        stockStatus: code?.status || "",
+        // R3: เตือนเท่านั้น ไม่กันการส่งมอบ
+        stockCodeExpired: code?.status === "assigned" && isStockCodeExpired(code, now),
+        handedOutAt: o.handedOutAt || null,
+        handedOutBy: o.handedOutBy || "",
+        deadlineAt: o.deadlineAt || null,
+      };
+    });
 
     return NextResponse.json({ dayYMD, items, awaitingReturn }, { headers: NO_STORE });
   } catch (err) {

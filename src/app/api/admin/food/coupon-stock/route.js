@@ -5,7 +5,13 @@ import dbConnect from "@/lib/mongoose";
 import mongoose from "mongoose";
 import CouponStockCode from "@/models/CouponStockCode";
 import CouponStockLot, { lotNameKey } from "@/models/CouponStockLot";
-import { classifyStockCodes } from "@/lib/couponStockLots.server";
+import { classifyStockCodes, findExpiredStaleIds, notCollectedHistory } from "@/lib/couponStockLots.server";
+import {
+  isStockCodeExpired,
+  stockExpiredFilter,
+  stockExpiryState,
+  stockNotExpiredFilter,
+} from "@/lib/couponStockCode";
 
 import { requirePerm } from "@/lib/adminAuth.server";
 import { PERM } from "@/lib/acl";
@@ -32,7 +38,9 @@ function escapeRegex(s) {
 //   lotId              : R5-2 ทุกใบในล็อต (batch+expiresYMD ที่ตรงกับล็อตก็แปลงเป็น lotId ให้)
 //   batch=__none__     : เฉพาะใบที่ไม่ระบุล็อต
 //   expiry=soon        : พร้อมใช้และหมดอายุภายใน 7 วัน
-//   expiry=expired     : พร้อมใช้แต่หมดอายุแล้ว
+//   expiry=expired     : หมดอายุแล้ว (เหมือน status=expired เมื่อไม่ระบุ status)
+//   status=expired     : สถานะคำนวณตอนอ่าน (R3) — พร้อมใช้ / ไม่มารับ ที่เลยวันหมดอายุ
+//                        status=available / assigned จึงไม่รวมรหัสกลุ่มนี้
 //   sort=expires_asc | expires_desc (ไม่ส่ง = นำเข้าล่าสุดก่อน)
 export async function GET(req) {
   try {
@@ -53,8 +61,20 @@ export async function GET(req) {
     const askedSize = Number(searchParams.get("pageSize") || PAGE_SIZE);
     const pageSize = PAGE_SIZE_OPTIONS.includes(askedSize) ? askedSize : PAGE_SIZE;
 
+    const now = new Date();
     const filter = { restaurant: restaurantId };
-    if (status) filter.status = status;
+    const and = [];
+    const listExpired = status === "expired" || (expiry === "expired" && !status);
+    if (status && !listExpired) filter.status = status;
+    if (status === "available") and.push(stockNotExpiredFilter(now));
+    if (listExpired || status === "assigned") {
+      const expiredStaleIds = await findExpiredStaleIds({ restaurant: restaurantId }, now);
+      and.push(
+        listExpired
+          ? { $or: [{ status: "available", ...stockExpiredFilter(now) }, { _id: { $in: expiredStaleIds } }] }
+          : { _id: { $nin: expiredStaleIds } },
+      );
+    }
 
     // R5-2: เลือกล็อตด้วย lotId — หรือ batch+expiresYMD (การ์ดล็อตเดิม) ที่ตรงกับเอกสารล็อต
     // รหัสในล็อตเดียวกันอาจมีวันหมดอายุต่างกันหลังแก้ล็อต (ใบที่ใช้แล้วคงค่าเดิม) จึงต้องกรองด้วย lotId
@@ -81,7 +101,8 @@ export async function GET(req) {
       const info = await classifyStockCodes(codes, toBkkYMD(new Date()));
       const items = codes
         .map((c) => ({ c, i: info.get(String(c._id)) }))
-        .filter(({ i }) => i?.staleAssigned)
+        // เลยวันหมดอายุแล้วรับคืนเข้าคลังไม่ได้ (R3)
+        .filter(({ c, i }) => i?.staleAssigned && !isStockCodeExpired(c))
         .map(({ c, i }) => ({
           _id: String(c._id),
           code: c.code,
@@ -111,7 +132,7 @@ export async function GET(req) {
     if (expiry === "soon" || expiry === "expired") {
       const today = toBkkYMD(new Date());
       // หมดอายุ / ใกล้หมดอายุ มีความหมายเฉพาะใบที่ยังไม่ได้ใช้
-      if (!status) filter.status = "available";
+      if (!status && !listExpired) filter.status = "available";
       const range =
         expiry === "expired"
           ? { $lt: today }
@@ -129,6 +150,8 @@ export async function GET(req) {
       if (code) or.unshift({ code: { $regex: escapeRegex(code) } });
       filter.$or = or;
     }
+
+    if (and.length) filter.$and = and;
 
     const sortSpec =
       sort === "expires_asc"
@@ -158,9 +181,25 @@ export async function GET(req) {
 
     // R5-3d: ใบจองที่วันเรียนผ่านไปแล้ว (ค้างจอง) — ให้ตารางแสดงป้าย + ปุ่มรับคืน
     const assignedItems = items.filter((it) => it.status === "assigned");
-    if (assignedItems.length) {
-      const info = await classifyStockCodes(assignedItems, toBkkYMD(new Date()));
-      for (const it of assignedItems) it.staleAssigned = !!info.get(String(it._id))?.staleAssigned;
+    const info = assignedItems.length ? await classifyStockCodes(assignedItems, toBkkYMD(now)) : new Map();
+
+    // R3: expired = แสดงเป็น "หมดอายุ" (ไม่ใช่ "ไม่มารับ" จึงรับคืนไม่ได้) · expiryWarning = รอส่งมอบ + ป้ายเตือน
+    const released = await notCollectedHistory(
+      items.filter((it) => it.status === "available" && isStockCodeExpired(it, now)).map((it) => it._id),
+    );
+    for (const it of items) {
+      const i = info.get(String(it._id));
+      const state = stockExpiryState(it, { staleAssigned: !!i?.staleAssigned, now });
+      it.expired = state === "expired";
+      it.expiryWarning = state === "warning";
+      if (it.status === "assigned") it.staleAssigned = !!i?.staleAssigned && !it.expired;
+      if (it.expired) {
+        it.bookingHistory =
+          released.get(String(it._id)) ||
+          (i?.staleAssigned
+            ? { name: i.learner?.holderName || i.learner?.nickname || "", dayYMD: i.dayYMD }
+            : null);
+      }
     }
 
     return NextResponse.json({

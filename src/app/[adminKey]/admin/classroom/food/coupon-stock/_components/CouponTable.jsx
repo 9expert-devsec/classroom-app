@@ -21,14 +21,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  bookingHistoryLabel,
   formatImportedAt,
   expiryStatus,
   lotKey,
   lotLabel,
   parseLotKey,
+  rowStatusBadge,
   safeJson,
-  STALE_ASSIGNED_LABEL,
-  STALE_ASSIGNED_STYLE,
   STATUS_LABELS,
   STATUS_ORDER,
   STATUS_STYLES,
@@ -209,6 +209,7 @@ export default function CouponTable({
           assigned: b.assigned,
           handed_out: b.handedOut,
           awaiting_return: b.awaitingReturn,
+          expired: b.expired,
           void: b.voided,
         };
       }
@@ -400,6 +401,7 @@ export default function CouponTable({
               const exp = expiryStatus(today, r.expiresYMD);
               const expiryCls = exp && exp.key !== "ok" ? exp.textCls : "";
               const canDelete = r.status === "available" && !r.assignedAt;
+              const badge = rowStatusBadge(r);
               return (
                 <tr key={r._id} className="border-t border-admin-border/60 hover:bg-admin-surfaceMuted/60">
                   <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">
@@ -409,13 +411,25 @@ export default function CouponTable({
                   <td className="px-3 py-2">
                     {/* R5-3f: ป้ายเดียวต่อรหัส — จองไว้แต่วันเรียนผ่านไปแล้ว = "ไม่มารับ" */}
                     <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        r.staleAssigned ? STALE_ASSIGNED_STYLE : STATUS_STYLES[r.status] || ""
-                      }`}
+                      className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge.cls}`}
                       title={r.staleAssigned ? "วันเรียนผ่านไปแล้วแต่ผู้เรียนไม่ได้มารับคูปอง" : undefined}
                     >
-                      {r.staleAssigned ? STALE_ASSIGNED_LABEL : STATUS_LABELS[r.status] || r.status}
+                      {badge.label}
                     </span>
+                    {/* R3: ยังรอส่งมอบแต่เลยวันหมดอายุ — เตือนเท่านั้น */}
+                    {r.expiryWarning && (
+                      <span
+                        className={`ml-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_STYLES.expired}`}
+                        title="เลยวันหมดอายุแล้ว — ตรวจสอบก่อนส่งมอบ"
+                      >
+                        {STATUS_LABELS.expired}
+                      </span>
+                    )}
+                    {r.bookingHistory && (
+                      <div className="mt-0.5 text-[11px] text-admin-textMuted">
+                        {bookingHistoryLabel(r.bookingHistory)}
+                      </div>
+                    )}
                   </td>
                   <td className="px-3 py-2 text-xs">{r.importBatch || "—"}</td>
                   <td className={`px-3 py-2 text-xs ${expiryCls}`} title={exp && exp.key !== "ok" ? exp.label : undefined}>

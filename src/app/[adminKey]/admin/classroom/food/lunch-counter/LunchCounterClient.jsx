@@ -52,6 +52,9 @@ function OrderCard({ it, busy, onHandout }) {
           <div className="text-sm text-admin-textMuted">
             รหัสคูปอง · {sourceLabel(it.couponSource)}
             {it.couponVoided ? <span className="ml-2 font-semibold text-red-600">(ยกเลิกแล้ว)</span> : null}
+            {it.stockCodeExpired ? (
+              <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-700">หมดอายุ</span>
+            ) : null}
           </div>
           <div className={it.couponVoided ? "line-through decoration-red-500 opacity-60" : ""}>
             <CouponCode code={it.couponCode} />
@@ -288,6 +291,11 @@ export default function LunchCounterPage() {
             </div>
             <div className="mt-3 text-sm text-admin-textMuted">รหัสคูปอง</div>
             <CouponCode code={confirm.item.couponCode || confirm.item.code} />
+            {confirm.kind === "handout" && confirm.item.stockCodeExpired ? (
+              <p className="mt-3 text-base font-semibold text-red-600">
+                คูปองนี้เลยวันหมดอายุแล้ว — ตรวจสอบก่อนส่งมอบ
+              </p>
+            ) : null}
           </div>
         </ConfirmModal>
       ) : null}

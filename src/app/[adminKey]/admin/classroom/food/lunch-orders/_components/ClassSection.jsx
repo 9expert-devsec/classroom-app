@@ -10,6 +10,7 @@ import {
   baht,
   canReassign,
   sourceLabel,
+  StockExpiredBadge,
 } from "./lunchOrdersUi";
 
 // wrap: ข้อความยาวขึ้นบรรทัดใหม่ในช่อง (ไม่ตัด …) · code: รหัสคูปองห้ามหักกลางรหัส
@@ -229,6 +230,11 @@ export default function ClassSection({
                           {r.handedOutHM && r.handedOutBy ? (
                             <div className="break-words pl-[22px] text-admin-textMuted">
                               โดย {r.handedOutBy}
+                            </div>
+                          ) : null}
+                          {r.stockCodeExpired ? (
+                            <div className="pl-[22px]">
+                              <StockExpiredBadge row={r} />
                             </div>
                           ) : null}
                         </div>
