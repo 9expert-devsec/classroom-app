@@ -14,12 +14,12 @@ import {
   isLotActive,
   isLotCancelled,
   loadLotView,
+  LOT_AREA_MIN_H,
   LOT_VIEW_LABELS,
   LOT_VIEWS,
   lotKey,
   lotLabel,
   saveLotView,
-  STATUS_STYLES,
 } from "./stockUi";
 import { STOCK_LOT_VIEWS } from "@/lib/couponStockCode";
 
@@ -30,12 +30,6 @@ export function sortLots(batches) {
       return (a.expiresYMD || "9999").localeCompare(b.expiresYMD || "9999");
     return (a.importBatch || "").localeCompare(b.importBatch || "");
   });
-}
-
-// progress bar on a lot card = out of stock through an order
-// (assigned + handed out + awaiting return); void is neither
-export function lotUsed(b) {
-  return (b.assigned || 0) + (b.expiredBooked || 0) + (b.handedOut || 0) + (b.awaitingReturn || 0);
 }
 
 // R5-3b: ใส่จุดตัดบรรทัด (<wbr>) หลัง - _ / . — ชื่ออย่าง "DEV-FIXTURE-P3F" จะไม่ขาดกลางคำ
@@ -120,6 +114,27 @@ export function lotCounts(b) {
   };
 }
 
+// แถบซ้อนต่อทั้งหมดของล็อต: ส่งมอบแล้ว + หมดอายุ (ตัวเลขชุดเดียวกับการ์ด ไม่ซ้อนกันเพราะเป็นคนละกลุ่มรหัส)
+// พร้อมใช้ / รอส่งมอบ / ไม่มารับ / รอคืน / ยกเลิกรายใบ นับอยู่ในทั้งหมดแต่ไม่เติมสี
+function LotProgressBar({ handedOut, expired, total, cancelled }) {
+  const width = (n) => (total > 0 ? `${(n / total) * 100}%` : "0%");
+  const label = `ส่งมอบแล้ว ${handedOut} · หมดอายุ ${expired} จาก ${total} ใบ`;
+  return (
+    <div role="img" aria-label={label} title={label} className="flex h-2 overflow-hidden rounded-full bg-slate-100">
+      <div
+        className={[
+          "h-full flex-none",
+          expired > 0 ? "" : "rounded-r-full",
+          cancelled ? "bg-slate-500" : "bg-brand-primaryDark",
+        ].join(" ")}
+        style={{ width: width(handedOut) }}
+      />
+      {/* ล็อตหมดอายุไม่มีอะไรต้องทำ — สีเทา ไว้สีแดงเป็นป้ายหัวการ์ดจุดเดียว */}
+      <div className="h-full flex-none rounded-r-full bg-slate-400" style={{ width: width(expired) }} />
+    </div>
+  );
+}
+
 // ชิปสีเหลืองอำพันในบรรทัด "ต้องจัดการ" — กดได้
 function ActionChip({ children, onClick, title }) {
   return (
@@ -143,10 +158,9 @@ function LotCard({ b, today, active, highlight, onClick, onAction, onShowAwaitin
   const exp = expiryStatus(today, b.expiresYMD);
   const pill = lotPill(b, exp);
   // R5-3g: บรรทัดวันที่ใช้สีเดียวกับป้ายวันหมดอายุ — ล็อตที่ยกเลิก / ใช้หมดแล้วไม่ต้องเตือน
-  //         R5-3h: ระดับ "ปกติ" ใช้สีเทาตามเดิม (ป้ายยังเป็นสีเขียว) — สีไว้เตือนเฉพาะใกล้/หมดอายุ
-  const showExpiry = !cancelled && isLotActive(b) && !!exp && exp.key !== "ok";
-  const used = lotUsed(b);
-  const pct = b.total > 0 ? Math.round((used / b.total) * 100) : 0;
+  //         R5-3h: ระดับ "ปกติ" ใช้สีเทาตามเดิม (ป้ายยังเป็นสีเขียว) — สีไว้เตือนเฉพาะใกล้หมดอายุ
+  //         หมดอายุแล้วก็สีเทา: ป้ายหัวการ์ดบอกอยู่แล้ว และไม่มีอะไรต้องทำ
+  const showExpiry = !cancelled && isLotActive(b) && !!exp && exp.key !== "ok" && exp.key !== "expired";
 
   // R5-3b: การ์ดสูงเท่ากันทั้งแถว — แถว flex ยืดทุกใบ, ชื่อจองที่ 2 บรรทัด, แถบ + ตัวเลขชิดล่าง (mt-auto)
   // R5-3i: กรอบการ์ดอยู่ที่ div นอกสุด — ปุ่มการ์ด (เลือกล็อต) คือส่วนบน + ตัวเลข
@@ -196,16 +210,7 @@ function LotCard({ b, today, active, highlight, onClick, onAction, onShowAwaitin
         </div>
 
         <div className="mt-auto pt-3">
-          {/* แถบ = สัดส่วนที่ออกจากคลังผ่านออเดอร์ (รอส่งมอบ + ส่งมอบแล้ว + ไม่มารับ + รอคืน) ต่อทั้งหมด */}
-          <div
-            className="h-2 overflow-hidden rounded-full bg-slate-100"
-            title={`ออกจากคลังแล้ว ${pct}% (รอส่งมอบ + ส่งมอบแล้ว + ไม่มารับ + รอคืน)`}
-          >
-            <div
-              className={`h-full rounded-full ${cancelled ? "bg-slate-400" : "bg-brand-primaryDark"}`}
-              style={{ width: `${pct}%` }}
-            />
-          </div>
+          <LotProgressBar handedOut={c.handedOut} expired={c.expired} total={b.total} cancelled={cancelled} />
 
           {/* R5-3i: 3 ช่องนี้ไม่ซ้อนกัน — ไม่มารับ / รอคืน อยู่ในบรรทัด "ต้องจัดการ" ด้านล่าง */}
           <div className="mt-3 grid grid-cols-3 divide-x divide-admin-border text-center">
@@ -260,7 +265,7 @@ function LotCard({ b, today, active, highlight, onClick, onAction, onShowAwaitin
               ))}
             {/* ไม่มีอะไรให้จัดการ — บอกจำนวนเฉย ๆ จึงไม่ใช่ปุ่ม */}
             {c.expired > 0 && (
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_STYLES.expired}`}>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
                 หมดอายุ {c.expired}
               </span>
             )}
@@ -317,6 +322,29 @@ function LotViewSwitch({ view, counts, onChange }) {
   );
 }
 
+const EMPTY_VIEW_TEXT = {
+  active: "ไม่มีล็อตที่ใช้งานอยู่ — นำเข้าล็อตใหม่",
+  expired: "ไม่มีล็อตที่หมดอายุ",
+  closed: "ไม่มีล็อตที่ปิดแล้ว",
+};
+
+// มุมมองที่ชี้ไปจากหน้าว่าง เรียงตามลำดับที่ควรดูก่อน
+const EMPTY_VIEW_HINTS = [
+  { view: "expired", count: (n) => `ล็อตหมดอายุ ${n} ล็อต`, link: "ดูล็อตที่หมดอายุ" },
+  { view: "closed", count: (n) => `ล็อตที่ปิดแล้ว ${n} ล็อต`, link: "ดูล็อตที่ปิดแล้ว" },
+];
+
+// หน้าว่าง / กำลังโหลด — สูงเท่าแถวการ์ด เนื้อหาอยู่กึ่งกลาง
+function LotAreaMessage({ children }) {
+  return (
+    <div
+      className={`mt-3 flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-admin-border p-4 text-center text-sm text-admin-textMuted ${LOT_AREA_MIN_H}`}
+    >
+      {children}
+    </div>
+  );
+}
+
 export default function LotCards({ batches, viewCounts, today, activeLot, highlightLot, onSelect, onAction, onImport, onShowAwaiting }) {
   // อ่านค่าที่จำไว้ใน localStorage (server ใช้ "ใช้งานอยู่" เสมอ — ไม่มี hydration mismatch)
   const view = useSyncExternalStore(subscribeLotView, loadLotView, () => "active");
@@ -336,42 +364,51 @@ export default function LotCards({ batches, viewCounts, today, activeLot, highli
     !!activeLot && sorted.some((b) => lotKey(b.importBatch, b.expiresYMD) === activeLot) &&
     !lots.some((b) => lotKey(b.importBatch, b.expiresYMD) === activeLot);
 
+  const hint = EMPTY_VIEW_HINTS.find((h) => h.view !== view && viewCounts?.[h.view] > 0);
+
   return (
     <div className="rounded-2xl bg-admin-surface p-4 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">สต็อกแยกตามล็อต</h2>
-          <p className="text-xs text-admin-textMuted">ภาพรวมจำนวนคูปองในแต่ละล็อต</p>
+          {/* ใช้บรรทัดเดิมของคำอธิบาย ไม่เพิ่มความสูง — ไม่งั้นตารางด้านล่างขยับตอนสลับมุมมอง */}
+          <p className="text-xs text-admin-textMuted">
+            {selectedHidden
+              ? "ล็อตที่เลือกกรองตารางไว้ไม่อยู่ในมุมมองนี้ — ตารางยังกรองตามล็อตนั้นอยู่"
+              : "ภาพรวมจำนวนคูปองในแต่ละล็อต"}
+          </p>
         </div>
         {sorted.length > 0 && <LotViewSwitch view={view} counts={viewCounts} onChange={changeView} />}
       </div>
 
-      {selectedHidden && (
-        <p className="mt-2 text-xs text-admin-textMuted">
-          ล็อตที่เลือกกรองตารางไว้ไม่อยู่ในมุมมองนี้ — ตารางยังกรองตามล็อตนั้นอยู่
-        </p>
-      )}
-
-      {sorted.length === 0 ? (
-        <p className="mt-3 text-sm text-admin-textMuted">ยังไม่มีล็อตคูปองในร้านนี้</p>
+      {batches === undefined ? (
+        <LotAreaMessage>กำลังโหลด...</LotAreaMessage>
+      ) : sorted.length === 0 ? (
+        <LotAreaMessage>ยังไม่มีล็อตคูปองในร้านนี้</LotAreaMessage>
       ) : lots.length === 0 ? (
-        view === "active" ? (
-          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-admin-border p-4 text-sm text-admin-textMuted">
-            ไม่มีล็อตที่ใช้งานอยู่ — นำเข้าล็อตใหม่
-            {onImport && (
-              <PrimaryButton onClick={onImport}>
-                <Plus className="h-4 w-4" />
-                นำเข้าคูปอง
-              </PrimaryButton>
-            )}
-          </div>
-        ) : (
-          <p className="mt-3 text-sm text-admin-textMuted">
-            {view === "expired" ? "ไม่มีล็อตที่หมดอายุ" : "ไม่มีล็อตที่ปิดแล้ว"}
-          </p>
-        )
+        <LotAreaMessage>
+          <div>{EMPTY_VIEW_TEXT[view]}</div>
+          {hint && (
+            <div className="text-xs">
+              {hint.count(viewCounts[hint.view])} ·{" "}
+              <button
+                type="button"
+                onClick={() => changeView(hint.view)}
+                className="text-brand-primaryDark hover:underline"
+              >
+                {hint.link}
+              </button>
+            </div>
+          )}
+          {view === "active" && onImport && (
+            <PrimaryButton onClick={onImport}>
+              <Plus className="h-4 w-4" />
+              นำเข้าคูปอง
+            </PrimaryButton>
+          )}
+        </LotAreaMessage>
       ) : (
-        <div className="-mx-1 mt-3 flex gap-3 overflow-x-auto px-1 pb-2">
+        <div className={`-mx-1 mt-3 flex gap-3 overflow-x-auto px-1 pb-2 ${LOT_AREA_MIN_H}`}>
           {lots.map((b) => {
             const key = lotKey(b.importBatch, b.expiresYMD);
             return (

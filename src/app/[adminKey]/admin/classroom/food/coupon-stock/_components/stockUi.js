@@ -72,6 +72,10 @@ export const LOT_VIEWS = [...STOCK_LOT_VIEWS, "all"];
 export const LOT_VIEW_LABELS = { active: "ใช้งานอยู่", expired: "หมดอายุ", closed: "ปิดแล้ว", all: "ทั้งหมด" };
 const LOT_VIEW_STORAGE_KEY = "couponStock.lotView";
 
+// ความสูงขั้นต่ำของพื้นที่การ์ดล็อต = แถวการ์ดปกติ (บรรทัดวันหมดอายุ 2 บรรทัด + scrollbar แนวนอน)
+// ใช้ร่วมกันทั้งแถวการ์ด / หน้าว่าง / กำลังโหลด — สลับมุมมองแล้วตารางด้านล่างไม่ขยับ · การ์ดที่สูงกว่านี้ยังขยายได้
+export const LOT_AREA_MIN_H = "min-h-[15rem]";
+
 export function loadLotView() {
   try {
     const v = window.localStorage.getItem(LOT_VIEW_STORAGE_KEY);
