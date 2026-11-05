@@ -12,7 +12,12 @@ import { requirePerm } from "@/lib/adminAuth.server";
 import { PERM } from "@/lib/acl";
 import { toBkkYMD } from "@/lib/lunchConfig";
 import { addDaysYMD_BKK } from "@/lib/classDates";
-import { stockExpiredExpr, stockExpiryState } from "@/lib/couponStockCode";
+import {
+  classifyLotView,
+  STOCK_LOT_VIEWS,
+  stockExpiredExpr,
+  stockExpiryState,
+} from "@/lib/couponStockCode";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +25,9 @@ function jsonError(message, status = 400) {
   return NextResponse.json({ ok: false, error: message }, { status });
 }
 
-// GET /api/admin/food/coupon-stock/summary?restaurantId=
+// GET /api/admin/food/coupon-stock/summary?restaurantId=&view=
+//   view=active|expired|closed : เฉพาะล็อตในมุมมองนั้น (ไม่ส่ง / all = ทุกล็อต)
+//   lotViewCounts นับทุกล็อตเสมอ ไม่ขึ้นกับ view · ตัวเลขอื่นของร้านก็ไม่ขึ้นกับ view
 export async function GET(req) {
   try {
     await requirePerm(PERM.FOOD_READ);
@@ -29,6 +36,7 @@ export async function GET(req) {
     const { searchParams } = new URL(req.url);
     const restaurantId = String(searchParams.get("restaurantId") || "").trim();
     if (!restaurantId) return jsonError("กรุณาระบุร้านอาหาร", 400);
+    const view = String(searchParams.get("view") || "").trim();
 
     const restaurant = await Restaurant.findById(restaurantId)
       .select("name usesCouponStock couponStockLowThreshold stockFallbackToECoupon")
@@ -220,7 +228,11 @@ export async function GET(req) {
         (x, y) =>
           (x.expiresYMD || "").localeCompare(y.expiresYMD || "") ||
           (x.importBatch || "").localeCompare(y.importBatch || ""),
-      );
+      )
+      .map((b) => ({ ...b, view: classifyLotView(b) }));
+
+    const lotViewCounts = { active: 0, expired: 0, closed: 0, all: batches.length };
+    for (const b of batches) lotViewCounts[b.view] += 1;
 
     const lowThreshold = Number(restaurant.couponStockLowThreshold ?? 5);
 
@@ -249,7 +261,8 @@ export async function GET(req) {
       expiringSoon,
       isLow: availableNotExpired <= lowThreshold,
       fallbackECouponToday,
-      batches,
+      lotViewCounts,
+      batches: STOCK_LOT_VIEWS.includes(view) ? batches.filter((b) => b.view === view) : batches,
     });
   } catch (e) {
     return jsonError(e?.message || "Server error", e?.status || 500);

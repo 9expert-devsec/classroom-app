@@ -21,6 +21,7 @@ import {
   saveLotView,
   STATUS_STYLES,
 } from "./stockUi";
+import { STOCK_LOT_VIEWS } from "@/lib/couponStockCode";
 
 // R5-3c: soonest expiry first, then name (the table filter and import drawer use the same order)
 export function sortLots(batches) {
@@ -291,7 +292,7 @@ function subscribeLotView(cb) {
   };
 }
 
-// R5-3c: ใช้งานอยู่ / ปิดแล้ว / ทั้งหมด
+// R5-3c: ใช้งานอยู่ / หมดอายุ / ปิดแล้ว / ทั้งหมด
 function LotViewSwitch({ view, counts, onChange }) {
   return (
     <div className="inline-flex rounded-xl border border-admin-border bg-white p-0.5 text-xs" role="tablist">
@@ -309,14 +310,14 @@ function LotViewSwitch({ view, counts, onChange }) {
               : "text-admin-textMuted hover:text-admin-text",
           ].join(" ")}
         >
-          {LOT_VIEW_LABELS[v]} ({counts[v]})
+          {LOT_VIEW_LABELS[v]} ({counts?.[v] ?? 0})
         </button>
       ))}
     </div>
   );
 }
 
-export default function LotCards({ batches, today, activeLot, highlightLot, onSelect, onAction, onImport, onShowAwaiting }) {
+export default function LotCards({ batches, viewCounts, today, activeLot, highlightLot, onSelect, onAction, onImport, onShowAwaiting }) {
   // อ่านค่าที่จำไว้ใน localStorage (server ใช้ "ใช้งานอยู่" เสมอ — ไม่มี hydration mismatch)
   const view = useSyncExternalStore(subscribeLotView, loadLotView, () => "active");
   function changeView(v) {
@@ -325,10 +326,10 @@ export default function LotCards({ batches, today, activeLot, highlightLot, onSe
   }
 
   const sorted = sortLots(batches);
-  const activeLots = sorted.filter(isLotActive);
-  const closedLots = sorted.filter((b) => !isLotActive(b));
-  const counts = { active: activeLots.length, closed: closedLots.length, all: sorted.length };
-  const lots = view === "active" ? activeLots : view === "closed" ? closedLots : [...activeLots, ...closedLots];
+  const lots =
+    view === "all"
+      ? STOCK_LOT_VIEWS.flatMap((v) => sorted.filter((b) => b.view === v))
+      : sorted.filter((b) => b.view === view);
 
   // ตัวกรองล็อตของตารางยังทำงานต่อแม้การ์ดของล็อตนั้นถูกซ่อนในมุมมองนี้ — แค่บอกให้รู้
   const selectedHidden =
@@ -342,7 +343,7 @@ export default function LotCards({ batches, today, activeLot, highlightLot, onSe
           <h2 className="text-base font-semibold">สต็อกแยกตามล็อต</h2>
           <p className="text-xs text-admin-textMuted">ภาพรวมจำนวนคูปองในแต่ละล็อต</p>
         </div>
-        {sorted.length > 0 && <LotViewSwitch view={view} counts={counts} onChange={changeView} />}
+        {sorted.length > 0 && <LotViewSwitch view={view} counts={viewCounts} onChange={changeView} />}
       </div>
 
       {selectedHidden && (
@@ -365,7 +366,9 @@ export default function LotCards({ batches, today, activeLot, highlightLot, onSe
             )}
           </div>
         ) : (
-          <p className="mt-3 text-sm text-admin-textMuted">ไม่มีล็อตที่ปิดแล้ว</p>
+          <p className="mt-3 text-sm text-admin-textMuted">
+            {view === "expired" ? "ไม่มีล็อตที่หมดอายุ" : "ไม่มีล็อตที่ปิดแล้ว"}
+          </p>
         )
       ) : (
         <div className="-mx-1 mt-3 flex gap-3 overflow-x-auto px-1 pb-2">

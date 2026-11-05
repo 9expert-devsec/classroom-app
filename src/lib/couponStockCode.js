@@ -57,6 +57,28 @@ export function stockExpiryState(code, { staleAssigned = false, now = new Date()
   return "";
 }
 
+// มุมมองของล็อต (ลำดับตามแถบเลือก) — คำนวณตอนอ่าน ไม่มีการเก็บลง DB
+export const STOCK_LOT_VIEWS = ["active", "expired", "closed"];
+
+/**
+ * ล็อตนี้อยู่มุมมองไหน — ตัวตัดสินเดียว ตามลำดับ:
+ *   ล็อตถูกยกเลิก                                      -> closed  (ไม่ว่าจะเหลือรหัสอะไร)
+ *   มีรหัสที่ยังต้องดูแล: พร้อมใช้ / รอส่งมอบ / ไม่มารับ / รอคืน  -> active
+ *   เหลือรหัสที่หมดอายุ                                  -> expired
+ *   นอกนั้น (ทุกใบจบแล้ว)                                -> closed
+ *
+ * counts = ตัวเลขของการ์ดล็อตจาก summary ซึ่งแยกหมดอายุด้วย stockExpiryState มาแล้ว:
+ *   available = ยังไม่หมดอายุ · assigned = รอส่งมอบ (รวมที่เลยวันหมดอายุ) + ไม่มารับที่ยังไม่หมดอายุ
+ *   expired   = พร้อมใช้ / ไม่มารับ ที่เลยวันหมดอายุ
+ * จึงไม่ต้องเทียบวันที่ที่นี่อีก
+ */
+export function classifyLotView(lot, counts = lot) {
+  if (lot?.lotStatus === "cancelled") return "closed";
+  const live = (counts?.available || 0) + (counts?.assigned || 0) + (counts?.awaitingReturn || 0);
+  if (live > 0) return "active";
+  return (counts?.expired || 0) > 0 ? "expired" : "closed";
+}
+
 // จำนวนรหัสสูงสุดต่อการนำเข้า 1 ครั้ง
 export const MAX_IMPORT_CODES = 2000;
 

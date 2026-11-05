@@ -265,6 +265,7 @@ function CouponStockPageInner() {
 
           <LotCards
             batches={shopSummary?.batches}
+            viewCounts={shopSummary?.lotViewCounts}
             today={shopSummary?.today}
             activeLot={activeLot}
             highlightLot={highlight.shop === restaurantId ? highlight.key : ""}

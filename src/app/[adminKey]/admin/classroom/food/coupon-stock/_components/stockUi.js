@@ -1,5 +1,6 @@
 // shared helpers for the coupon-stock admin page (client-side only)
 import { bangkokYMD, diffDaysYMD_BKK } from "@/lib/classDates";
+import { STOCK_LOT_VIEWS } from "@/lib/couponStockCode";
 
 export const EXPIRING_DAYS = 7;
 
@@ -58,10 +59,8 @@ export function isLotCancelled(b) {
 }
 
 /**
- * R5-3c: ล็อต "ใช้งานอยู่" = ไม่ถูกยกเลิก และยังมีรหัสที่ยังไม่จบ (พร้อมใช้ / รอส่งมอบ / ไม่มารับ / หมดอายุ / รอคืน) อย่างน้อย 1 ใบ
- * นอกนั้น "ปิดแล้ว" (ยกเลิกแล้ว หรือส่งมอบ/ยกเลิกรายใบหมดทุกใบ)
- *   - หมดอายุแต่ยังมีใบพร้อมใช้ = ใช้งานอยู่ (ให้แอดมินเห็นแล้วยกเลิก)
- *   - ยกเลิกแล้วแต่ยังมีใบจอง = ปิดแล้ว (Counter ทำต่อจากหน้า tracking)
+ * R5-3c: ล็อตที่ยังไม่ถูกยกเลิก และยังมีรหัสที่ยังไม่จบ (พร้อมใช้ / รอส่งมอบ / ไม่มารับ / หมดอายุ / รอคืน) อย่างน้อย 1 ใบ
+ * ใช้ตัดสินป้ายและสีบนการ์ดเท่านั้น — มุมมองของล็อตใช้ b.view จาก classifyLotView (couponStockCode.js)
  */
 export function isLotActive(b) {
   if (!b || isLotCancelled(b)) return false;
@@ -69,8 +68,8 @@ export function isLotActive(b) {
 }
 
 // มุมมองของแถวการ์ดล็อต — จำต่อผู้ใช้ใน localStorage
-export const LOT_VIEWS = ["active", "closed", "all"];
-export const LOT_VIEW_LABELS = { active: "ใช้งานอยู่", closed: "ปิดแล้ว", all: "ทั้งหมด" };
+export const LOT_VIEWS = [...STOCK_LOT_VIEWS, "all"];
+export const LOT_VIEW_LABELS = { active: "ใช้งานอยู่", expired: "หมดอายุ", closed: "ปิดแล้ว", all: "ทั้งหมด" };
 const LOT_VIEW_STORAGE_KEY = "couponStock.lotView";
 
 export function loadLotView() {
