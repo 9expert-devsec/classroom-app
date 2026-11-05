@@ -11,32 +11,9 @@ import {
 } from "@/components/ui/dialog";
 import { safeJson } from "../menuUi";
 import { idStr } from "./optionSetUi";
+import ModeCard from "./ModeCard";
 
 const SHOW = 3;
-
-function ModeCard({ value, mode, setMode, title, body }) {
-  const on = mode === value;
-  return (
-    <label
-      className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${
-        on ? "border-brand-primary bg-brand-primary/5" : "border-admin-border hover:bg-admin-surfaceMuted/60"
-      }`}
-    >
-      <input
-        type="radio"
-        name="option-set-delete-mode"
-        value={value}
-        checked={on}
-        onChange={() => setMode(value)}
-        className="mt-0.5 accent-[#0099CC]"
-      />
-      <span className="min-w-0">
-        <span className="block text-sm font-medium text-admin-text">{title}</span>
-        <span className="block text-xs text-admin-textMuted">{body}</span>
-      </span>
-    </label>
-  );
-}
 
 /** Mounted only while open. DELETE ?mode=remove|detach; onDeleted() after success. */
 export default function OptionSetDeleteDialog({ set, open = true, onClose, onDeleted }) {
@@ -108,6 +85,7 @@ export default function OptionSetDeleteDialog({ set, open = true, onClose, onDel
               <fieldset className="space-y-2">
                 <legend className="mb-2 text-sm font-semibold text-admin-text">ตัวเลือกในเมนูที่ผูกอยู่</legend>
                 <ModeCard
+                  name="option-set-delete-mode"
                   value="remove"
                   mode={mode}
                   setMode={setMode}
@@ -115,6 +93,7 @@ export default function OptionSetDeleteDialog({ set, open = true, onClose, onDel
                   body={`กลุ่ม “${set.name}” จะหายจากทั้ง ${n} เมนู`}
                 />
                 <ModeCard
+                  name="option-set-delete-mode"
                   value="detach"
                   mode={mode}
                   setMode={setMode}

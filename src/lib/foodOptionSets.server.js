@@ -549,6 +549,47 @@ export async function attachOptionSetToMenus(setId, menuIds, { replace = [] } = 
   });
 }
 
+/**
+ * OS-4: เลิกผูกชุดจากเมนูที่ระบุ — เมนูอื่นและตัวชุดไม่ถูกแตะ
+ *   remove: เอากลุ่มของชุดนี้ออกจากเมนู
+ *   detach: กลุ่มกลายเป็นของเมนูเอง (ค่าที่มีผลจริงตอนนี้คงเดิม)
+ * เมนูที่ไม่พบ / อยู่ร้านอื่น / ไม่ได้ผูกชุดนี้ = ข้าม (status "skipped" + reason) ไม่ทำให้ทั้งคำขอล้ม
+ * คืน results ต่อเมนู: [{ menuId, menuName, status: "removed" | "detached" | "skipped", reason? }]
+ */
+export async function unlinkOptionSetFromMenus(setId, menuIds, mode) {
+  if (!["remove", "detach"].includes(mode)) throw new OptionSetError("mode ต้องเป็น remove หรือ detach", 400);
+  const ids = [...new Set((Array.isArray(menuIds) ? menuIds : []).map(clean))].filter(Boolean);
+  if (!ids.length) throw new OptionSetError("กรุณาเลือกเมนูอย่างน้อย 1 รายการ", 400);
+
+  return inTransaction(async (session) => {
+    const set = await loadSet(setId, session);
+    const menus = await FoodMenu.find({ _id: { $in: ids.filter(isId).map((x) => new ObjectId(x)) } })
+      .select("name restaurant optionGroups")
+      .session(session)
+      .lean();
+    const byId = new Map(menus.map((m) => [String(m._id), m]));
+
+    const results = [];
+    for (const id of ids) {
+      const m = byId.get(id);
+      const groups = m?.optionGroups || [];
+      const isLinked = (g) => sameId(g.sourceSetId, set._id);
+      const row = { menuId: id, menuName: m?.name || "" };
+
+      if (!m) results.push({ ...row, status: "skipped", reason: "not_found" });
+      else if (!sameId(m.restaurant, set.restaurant)) results.push({ ...row, status: "skipped", reason: "other_restaurant" });
+      else if (!groups.some(isLinked)) results.push({ ...row, status: "skipped", reason: "not_linked" });
+      else {
+        const optionGroups =
+          mode === "remove" ? groups.filter((g) => !isLinked(g)) : groups.map((g) => (isLinked(g) ? detachGroup(g) : g));
+        await FoodMenu.updateOne({ _id: m._id }, { $set: { optionGroups } }, { session });
+        results.push({ ...row, status: mode === "remove" ? "removed" : "detached" });
+      }
+    }
+    return { set: { id: String(set._id), name: set.name }, mode, results };
+  });
+}
+
 async function loadMenuGroup(menuId, groupId, session) {
   const menu = await FoodMenu.findById(assertId(menuId, "รหัสเมนู"))
     .select("name restaurant optionGroups")

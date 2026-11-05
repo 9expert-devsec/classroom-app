@@ -930,6 +930,7 @@ function RestaurantDetail({ params }) {
           categories={categories}
           onClose={() => setOsAttachId("")}
           onAttached={handleOptionSetAttached}
+          onChanged={refreshOptionSetsAndMenus}
         />
       )}
       {osDeleteSet && (

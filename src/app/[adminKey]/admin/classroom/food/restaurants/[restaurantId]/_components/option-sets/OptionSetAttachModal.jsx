@@ -12,17 +12,23 @@ import {
 import { MenuImage } from "../MenuBits";
 import { formatPrice, hasPrice, menuCategoryIds, safeJson, sortCategories } from "../menuUi";
 import { idStr, sameGroupName } from "./optionSetUi";
+import OptionSetUnlinkDialog from "./OptionSetUnlinkDialog";
 
 /**
- * "ใช้กับเมนู…" — tick menus to attach the set to.
+ * "ใช้กับเมนู…" — manage which menus use the set: tick to attach, untick a linked menu to unlink.
  * A menu that already has its own group with the set's name is never ticked by
  * "select all"; ticking it asks: replace that group (default) or add another one.
- * Mounted only while open. onAttached() after a successful save.
+ * A save with unlinks asks remove / keep first. Unlinks run before attaches.
+ * Mounted only while open. onAttached() after a successful save;
+ * onChanged() reloads from the server after a failure (a part may already be saved).
  */
-export default function OptionSetAttachModal({ set, menus, categories, open = true, onClose, onAttached }) {
+export default function OptionSetAttachModal({ set, menus, categories, open = true, onClose, onAttached, onChanged }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
-  const [checked, setChecked] = useState(() => new Set());
+  // pending choices, kept apart from the rows so they survive search / category filters
+  const [checked, setChecked] = useState(() => new Set()); // not linked, ticked
+  const [unchecked, setUnchecked] = useState(() => new Set()); // linked, unticked
+  const [confirmOpen, setConfirmOpen] = useState(false);
   // menuId -> "replace" | "add" (clash rows only)
   const [clashMode, setClashMode] = useState({});
   const [saving, setSaving] = useState(false);
@@ -52,59 +58,100 @@ export default function OptionSetAttachModal({ set, menus, categories, open = tr
     .filter((r) => !cat || menuCategoryIds(r.menu).includes(cat))
     .filter((r) => !kw || String(r.menu.name || "").toLowerCase().includes(kw));
 
-  // select-all covers shown rows that are not linked and have no name clash
-  const selectable = shown.filter((r) => !r.linked && !r.clash);
-  const allSelected = selectable.length > 0 && selectable.every((r) => checked.has(r.id));
+  const isOn = (r) => (r.linked ? !unchecked.has(r.id) : checked.has(r.id));
 
-  function toggle(id) {
-    setChecked((prev) => {
+  // select-all covers shown rows, linked ones included; a name clash is never ticked by it
+  const selectable = shown.filter((r) => r.linked || !r.clash);
+  const allSelected = selectable.length > 0 && selectable.every(isOn);
+
+  function toggle(r) {
+    (r.linked ? setUnchecked : setChecked)((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(r.id)) next.delete(r.id);
+      else next.add(r.id);
       return next;
     });
   }
 
   function toggleAll() {
-    setChecked((prev) => {
+    const add = (prev, list) => new Set([...prev, ...list.map((r) => r.id)]);
+    const drop = (prev, list) => {
       const next = new Set(prev);
-      for (const r of selectable) {
-        if (allSelected) next.delete(r.id);
-        else next.add(r.id);
-      }
+      for (const r of list) next.delete(r.id);
       return next;
-    });
+    };
+    const linked = selectable.filter((r) => r.linked);
+    const notLinked = selectable.filter((r) => !r.linked);
+    setChecked((prev) => (allSelected ? drop(prev, notLinked) : add(prev, notLinked)));
+    setUnchecked((prev) => (allSelected ? add(prev, linked) : drop(prev, linked)));
   }
 
-  const n = checked.size;
+  const adds = rows.filter((r) => !r.linked && checked.has(r.id));
+  const unlinks = rows.filter((r) => r.linked && unchecked.has(r.id));
+  const hasChanges = adds.length + unlinks.length > 0;
 
-  async function submit() {
-    if (!n || savingRef.current) return;
+  function submit() {
+    if (!hasChanges || savingRef.current) return;
+    if (unlinks.length) setConfirmOpen(true);
+    else save();
+  }
+
+  async function postJson(path, body) {
+    const res = await fetch(`/api/admin/food/option-sets/${setId}/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return { ok: res.ok, out: await safeJson(res) };
+  }
+
+  // unlinks first, then attaches. mode = "remove" | "detach" (only when there are unlinks)
+  async function save(mode) {
+    if (savingRef.current) return;
     savingRef.current = true;
+    setConfirmOpen(false);
     setSaving(true);
     setError("");
+    let failMsg = "เลิกผูกเมนูไม่สำเร็จ";
+    let unlinked = 0;
+    let skipped = 0;
     try {
-      const byId = new Map(rows.map((r) => [r.id, r]));
-      const menuIds = [...checked];
-      const replace = menuIds
-        .map((id) => byId.get(id))
-        .filter((r) => r?.clash && (clashMode[r.id] || "replace") === "replace")
-        .map((r) => ({ menuId: r.id, groupId: idStr(r.clash._id) }));
-      const res = await fetch(`/api/admin/food/option-sets/${setId}/attach`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ menuIds, replace }),
-      });
-      const out = await safeJson(res);
-      if (!res.ok) {
-        setError(out.error || "ผูกชุดตัวเลือกไม่สำเร็จ");
-        return;
+      if (unlinks.length) {
+        const { ok, out } = await postJson("unlink", { menuIds: unlinks.map((r) => r.id), mode });
+        if (!ok) {
+          failMsg = out.error || failMsg;
+          throw new Error(failMsg);
+        }
+        const results = out.results || [];
+        skipped = results.filter((r) => r.status === "skipped").length;
+        unlinked = results.length - skipped;
       }
-      toast.success(`ผูก “${set.name}” กับ ${out.attached?.length ?? n} เมนูเรียบร้อย`);
+
+      let attached = 0;
+      if (adds.length) {
+        failMsg = "ผูกชุดตัวเลือกไม่สำเร็จ";
+        const replace = adds
+          .filter((r) => r.clash && (clashMode[r.id] || "replace") === "replace")
+          .map((r) => ({ menuId: r.id, groupId: idStr(r.clash._id) }));
+        const { ok, out } = await postJson("attach", { menuIds: adds.map((r) => r.id), replace });
+        if (!ok) {
+          failMsg = out.error || failMsg;
+          throw new Error(failMsg);
+        }
+        attached = out.attached?.length ?? adds.length;
+      }
+
+      const parts = [attached && `ผูกเพิ่ม ${attached}`, unlinked && `เลิกผูก ${unlinked}`].filter(Boolean);
+      if (parts.length) toast.success(`บันทึก “${set.name}” เรียบร้อย · ${parts.join(" · ")}`);
+      if (skipped) toast.warning(`ข้าม ${skipped} เมนู เพราะไม่ได้ผูกชุดนี้แล้ว`);
       onAttached?.();
     } catch (err) {
       console.error(err);
-      setError("ผูกชุดตัวเลือกไม่สำเร็จ");
+      setError(unlinked ? `เลิกผูก ${unlinked} เมนูแล้ว แต่${failMsg}` : failMsg);
+      // show what the server really has, never the pending choices
+      setChecked(new Set());
+      setUnchecked(new Set());
+      await onChanged?.();
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -112,12 +159,14 @@ export default function OptionSetAttachModal({ set, menus, categories, open = tr
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && !saving && onClose()}>
+    <>
+    <Dialog open={open} onOpenChange={(o) => !o && !saving && !confirmOpen && onClose()}>
       <DialogContent className="flex max-h-[calc(100svh-1rem)] w-[calc(100vw-1rem)] max-w-[640px] flex-col gap-0 rounded-2xl bg-white p-0">
         <div className="border-b border-admin-border px-5 py-4 pr-12">
-          <DialogTitle className="text-lg">ใช้ “{set.name}” กับเมนู</DialogTitle>
+          <DialogTitle className="text-lg">จัดการเมนูที่ใช้ “{set.name}”</DialogTitle>
           <DialogDescription className="mt-1 text-xs text-admin-textMuted">
-            เมนูที่เลือกได้กลุ่มนี้ตามค่าเริ่มต้นของชุด ปรับราคา/ซ่อนตัวเลือกรายเมนูได้ภายหลัง
+            ติ๊กเพื่อผูกเมนูเพิ่ม เอาติ๊กออกเพื่อเลิกผูก · เมนูที่ผูกใหม่ได้กลุ่มนี้ตามค่าเริ่มต้นของชุด
+            ปรับราคา/ซ่อนตัวเลือกรายเมนูได้ภายหลัง
           </DialogDescription>
         </div>
 
@@ -161,24 +210,18 @@ export default function OptionSetAttachModal({ set, menus, categories, open = tr
                 onChange={toggleAll}
                 className="h-4 w-4 accent-[#0099CC]"
               />
-              เลือกทั้งหมดที่แสดง (ที่ยังไม่ผูก)
+              เลือกทั้งหมดที่แสดง
             </label>
             {shown.map((r) => {
               const { menu: m, id } = r;
-              const on = r.linked || checked.has(id);
               const mode = clashMode[id] || "replace";
               return (
                 <div key={id} className="border-b border-admin-border/60 last:border-b-0">
-                  <label
-                    className={`flex items-center gap-2 px-3 py-1.5 ${
-                      r.linked ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-admin-surfaceMuted/70"
-                    }`}
-                  >
+                  <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 hover:bg-admin-surfaceMuted/70">
                     <input
                       type="checkbox"
-                      checked={on}
-                      disabled={r.linked}
-                      onChange={() => toggle(id)}
+                      checked={isOn(r)}
+                      onChange={() => toggle(r)}
                       className="h-4 w-4 flex-shrink-0 accent-[#0099CC]"
                     />
                     <MenuImage menu={m} sizes="32px" className="h-8 w-8 flex-shrink-0" />
@@ -192,9 +235,12 @@ export default function OptionSetAttachModal({ set, menus, categories, open = tr
                         </span>
                       )}
                     </span>
-                    {r.linked && (
-                      <span className="flex-shrink-0 rounded bg-slate-200 px-1.5 text-[10px] text-slate-600">ผูกแล้ว</span>
-                    )}
+                    {r.linked &&
+                      (unchecked.has(id) ? (
+                        <span className="flex-shrink-0 rounded bg-amber-100 px-1.5 text-[10px] text-amber-800">จะเลิกผูก</span>
+                      ) : (
+                        <span className="flex-shrink-0 rounded bg-slate-200 px-1.5 text-[10px] text-slate-600">ผูกแล้ว</span>
+                      ))}
                     {m.isActive === false && !r.linked && (
                       <span className="flex-shrink-0 rounded bg-slate-200 px-1.5 text-[10px] text-slate-600">ปิดใช้งาน</span>
                     )}
@@ -238,7 +284,13 @@ export default function OptionSetAttachModal({ set, menus, categories, open = tr
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-admin-border px-5 py-4">
-          <span className="text-sm text-admin-textMuted">เลือกแล้ว {n} เมนู</span>
+          <span className="text-sm text-admin-textMuted">
+            {hasChanges
+              ? [adds.length > 0 && `ผูกเพิ่ม ${adds.length}`, unlinks.length > 0 && `เลิกผูก ${unlinks.length}`]
+                  .filter(Boolean)
+                  .join(" · ")
+              : "ยังไม่มีการเปลี่ยนแปลง"}
+          </span>
           <div className="flex gap-3">
             <button
               type="button"
@@ -251,15 +303,24 @@ export default function OptionSetAttachModal({ set, menus, categories, open = tr
             <button
               type="button"
               onClick={submit}
-              disabled={saving || n === 0}
+              disabled={saving || !hasChanges}
               className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primaryDark px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              ผูกกับ {n} เมนู
+              บันทึก
             </button>
           </div>
         </div>
       </DialogContent>
     </Dialog>
+    {confirmOpen && (
+      <OptionSetUnlinkDialog
+        set={set}
+        menus={unlinks.map((r) => r.menu)}
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={save}
+      />
+    )}
+    </>
   );
 }

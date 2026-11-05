@@ -72,6 +72,8 @@ const AuditLogSchema = new mongoose.Schema(
         "food.option_set_promote",
         // ✅ OS-3: เอากลุ่มที่ผูกชุดออกจากเมนูผ่านการบันทึกเมนู
         "food.option_set_remove",
+        // ✅ OS-4: เลิกผูกชุดจากหลายเมนูในหน้าต่างจัดการเมนู
+        "food.option_set_unlink",
       ],
       default: "custom",
       index: true,
