@@ -31,7 +31,7 @@ function OptionSetActions({ set, onEdit, onAttach, onDelete }) {
         className="w-36 rounded-xl bg-white py-1 text-xs shadow-lg ring-1 ring-black/5"
       >
         <DropdownMenuItem onSelect={() => onEdit(set)}>แก้ไขชุด</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => onAttach(set)}>ใช้กับเมนู…</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onAttach(set)}>จัดการเมนูที่ใช้…</DropdownMenuItem>
         <DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={() => onDelete(set)}>
           ลบชุด
         </DropdownMenuItem>
