@@ -7,12 +7,12 @@ export const MIN_MENU_IMAGE_W = 800;
 
 // Hero ของหน้ารายละเอียดเมนู (กรอบ 4:3): ให้ Cloudinary ขยายด้วย AI แล้วตัดเต็มกรอบ
 //   e_upscale            : AI super-resolution x4 ต่อด้าน (รับรูป < 4.2MP, ไม่รองรับภาพเคลื่อนไหว/remote fetch)
-//   c_fill,ar_4:3,w_1200 : ตัดเต็มกรอบ 4:3 กว้าง 1200px (g_auto = เลือกจุดสนใจเอง)
+//   c_fill,ar_4:3,w_1200 : ตัดเต็มกรอบ 4:3 กว้าง 1200px (g_center = ตัดจากกึ่งกลางรูป)
 //   f_auto,q_auto        : ฟอร์แมต/คุณภาพตามเบราว์เซอร์
 // ไม่รู้ขนาดรูปก่อนโหลด จึงใช้ chain เดียวกันทุกรูป (รูปใหญ่ < 4.2MP ก็ถูก upscale ก่อนย่อ — ไม่ error)
 // ถ้าโหลดไม่ได้ (เช่น 423 ระหว่างสร้าง, เกินขีดจำกัด, plan ไม่รองรับ) หน้าเว็บ fallback ไปรูปต้นฉบับ
 export const MENU_HERO_TRANSFORM =
-  "e_upscale/c_fill,ar_4:3,w_1200,g_auto/f_auto,q_auto";
+  "e_upscale/c_fill,ar_4:3,w_1200,g_center/f_auto,q_auto";
 
 // เฉพาะรูปต้นฉบับใน folder classroom-food (ยังไม่มี transformation ใน path)
 const CLOUDINARY_MENU_RE =
