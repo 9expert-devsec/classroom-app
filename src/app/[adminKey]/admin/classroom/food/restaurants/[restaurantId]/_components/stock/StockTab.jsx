@@ -546,8 +546,10 @@ export default function StockTab({ restaurantId, restaurantName, menus, categori
       )}
       {body}
 
+      {/* SB-1: แถบบันทึกเป็นพื้นผิวเดียว (ขอบ + มุม + เงาของตัวเอง) ลอยห่างขอบล่าง 16px
+          ไม่ใช้ -mx/-mb ดึงไปทับขอบการ์ด ไม่งั้นขอบล่างการ์ดโผล่ใต้แถบเป็นสองชั้น */}
       {dirty && !readOnly && (
-        <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl border-t border-admin-border bg-white px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+        <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-admin-border bg-white px-4 py-3 shadow-[0_4px_16px_rgba(13,27,42,0.10)]">
           <span className="text-sm text-admin-text">
             {summary} เมนู <span className="text-admin-textMuted">ยังไม่บันทึก</span>
             {invalid && <span className="ml-2 text-xs text-red-600">กรอกจำนวนให้ครบทุกแถว</span>}
