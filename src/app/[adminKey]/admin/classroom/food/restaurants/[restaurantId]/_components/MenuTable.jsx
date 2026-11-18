@@ -1,8 +1,7 @@
 "use client";
 
 import Toggle from "./Toggle";
-import { CategoryChips, MenuActions, MenuImage, PriceOrMissing, StatusLabel } from "./MenuBits";
-import { optionSummary } from "./menuUi";
+import { CategoryChips, MenuActions, MenuChannelLines, MenuImage, PriceOrMissing, StatusLabel } from "./MenuBits";
 import TodayStockChip from "./stock/TodayStockChip";
 
 export default function MenuTable({
@@ -72,7 +71,7 @@ export default function MenuTable({
                   </td>
                 )}
                 <td className="whitespace-nowrap px-3 py-2 text-xs text-admin-textMuted">
-                  {optionSummary(m)}
+                  <MenuChannelLines menu={m} inline />
                 </td>
                 <td className="px-3 py-2 text-center">{m.sortOrder ?? 0}</td>
                 <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>

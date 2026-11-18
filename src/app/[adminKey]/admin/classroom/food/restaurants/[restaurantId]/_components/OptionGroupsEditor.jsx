@@ -456,8 +456,9 @@ export default function OptionGroupsEditor({
                   <span className="truncate text-sm font-semibold text-admin-text">
                     {String(g.name || "").trim() || "กลุ่มใหม่"}
                   </span>
+                  {/* TG-1: แหล่งของกลุ่ม — ไม่มี sourceSetId = ของเมนูนี้ */}
                   <span className="flex-shrink-0 rounded-md bg-admin-surfaceMuted px-1.5 py-0.5 text-[11px] text-admin-textMuted">
-                    เฉพาะเมนูนี้
+                    ของเมนูนี้
                   </span>
                 </div>
                 {!open && (

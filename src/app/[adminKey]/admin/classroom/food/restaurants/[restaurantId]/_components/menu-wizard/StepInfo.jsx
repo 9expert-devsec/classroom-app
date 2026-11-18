@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Image from "next/image";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { DESCRIPTION_MAX, imageWidthOf, MIN_IMAGE_W, NAME_MAX } from "./wizardModel";
+import { CouponChannelTag } from "../MenuBits";
 
 const inputCls =
   "mt-1 w-full rounded-xl border bg-white px-3 py-2 text-sm text-admin-text outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20";
@@ -216,7 +217,11 @@ export default function StepInfo({
 
         <div className="grid grid-cols-2 gap-3">
           <Field
-            label="ราคา (บาท)"
+            label={
+              <>
+                ราคา (บาท) <CouponChannelTag />
+              </>
+            }
             required={priceRequired}
             error={err("price")}
             hint={priceRequired ? "" : "เว้นว่างได้ (ร้านนี้ไม่ได้เปิดคูปอง)"}

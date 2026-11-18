@@ -37,7 +37,9 @@ function LinkedGroupReview({ group: g }) {
             แยกเป็นของเมนูนี้เมื่อบันทึก
           </span>
         ) : (
-          <span className="rounded bg-blue-50 px-1 text-[10px] font-medium text-blue-700">จากชุด</span>
+          <span className="rounded bg-blue-50 px-1 text-[10px] font-medium text-blue-700">
+            จากชุดตัวเลือก: {g.name}
+          </span>
         )}{" "}
         <span className="font-normal text-admin-textMuted">
           ({eff.required ? "บังคับ" : "ไม่บังคับ"} · {g.selectType === "multi" ? "เลือกได้หลายอย่าง" : "เลือก 1 อย่าง"})
@@ -158,6 +160,10 @@ export default function StepReview({ form, categories, addons, drinks, onEditInf
                 <div key={g._uiKey}>
                   <div className="font-medium">
                     {g.name || "—"}{" "}
+                    {/* TG-1: แหล่งของกลุ่ม */}
+                    <span className="rounded bg-admin-surfaceMuted px-1 text-[10px] font-normal text-admin-textMuted">
+                      ของเมนูนี้
+                    </span>{" "}
                     <span className="font-normal text-admin-textMuted">
                       ({g.required ? "บังคับ" : "ไม่บังคับ"} · {g.selectType === "multi" ? "เลือกได้หลายอย่าง" : "เลือก 1 อย่าง"})
                     </span>

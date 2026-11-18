@@ -2,8 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Toggle from "./Toggle";
-import { CategoryChips, MenuActions, MenuImage, PriceOrMissing, StatusLabel } from "./MenuBits";
-import { optionSummary } from "./menuUi";
+import { CategoryChips, MenuActions, MenuChannelLines, MenuImage, PriceOrMissing, StatusLabel } from "./MenuBits";
 import TodayStockChip from "./stock/TodayStockChip";
 
 export default function MenuCard({
@@ -70,7 +69,7 @@ export default function MenuCard({
               <TodayStockChip row={todayStock.get(String(menu._id))} onOpen={onOpenStock} />
             )}
           </div>
-          <div className="text-[11px] text-admin-textMuted">{optionSummary(menu)}</div>
+          <MenuChannelLines menu={menu} />
         </div>
       </div>
 

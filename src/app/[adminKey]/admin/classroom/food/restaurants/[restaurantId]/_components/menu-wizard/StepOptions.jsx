@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { Info, Search, X } from "lucide-react";
 import OptionGroupsEditor from "../OptionGroupsEditor";
+import { CouponChannelTag, KioskOnlyTag } from "../MenuBits";
 
 function Thumb({ item, size = 32 }) {
   return (
@@ -136,34 +137,51 @@ export default function StepOptions({ form, set, addons, drinks, error, groupsPr
         ))}
       </div>
 
-      {tab === "addons" && (
-        <LinkPicker
-          label="Add-on"
-          items={addons}
-          value={form.addonIds}
-          onChange={(addonIds) => set({ addonIds })}
-        />
-      )}
-      {tab === "drinks" && (
-        <LinkPicker
-          label="Drink"
-          items={drinks}
-          value={form.drinkIds}
-          onChange={(drinkIds) => set({ drinkIds })}
-        />
+      {/* TG-1: Add-on / Drink = Kiosk (Set menu) เท่านั้น — พื้นเทาอ่อนแยกจากส่วนคูปอง */}
+      {(tab === "addons" || tab === "drinks") && (
+        <div className="space-y-3 rounded-2xl bg-admin-surfaceMuted/60 p-3">
+          <div className="space-y-1">
+            <KioskOnlyTag />
+            <p className="text-xs text-admin-textMuted">
+              ใช้ตอนเลือก set menu ที่ kiosk · ไม่แสดงในการสั่งผ่านมือถือ
+            </p>
+          </div>
+          {tab === "addons" ? (
+            <LinkPicker
+              label="Add-on"
+              items={addons}
+              value={form.addonIds}
+              onChange={(addonIds) => set({ addonIds })}
+            />
+          ) : (
+            <LinkPicker
+              label="Drink"
+              items={drinks}
+              value={form.drinkIds}
+              onChange={(drinkIds) => set({ drinkIds })}
+            />
+          )}
+        </div>
       )}
       {tab === "options" && (
-        // OS-3b: "สร้างกลุ่มจากรายการที่เลือก" lives in the editor's create-new area now
-        // (same makeGroupFromNames path: Add-on = multi, Drink = single, prices start at 0)
-        <OptionGroupsEditor
-          value={form.optionGroups}
-          onChange={(optionGroups) => set({ optionGroups })}
-          fromNames={[
-            { label: "Add-on", names: addonNames, selectType: "multi" },
-            { label: "Drink", names: drinkNames, selectType: "single" },
-          ]}
-          {...groupsProps}
-        />
+        <>
+          {/* TG-1: กลุ่มตัวเลือก = คูปองมือถือ */}
+          <div className="space-y-1">
+            <CouponChannelTag />
+            <p className="text-xs text-admin-textMuted">ผู้เรียนเลือกตัวเลือกเหล่านี้ตอนสั่งผ่านมือถือ</p>
+          </div>
+          {/* OS-3b: "สร้างกลุ่มจากรายการที่เลือก" lives in the editor's create-new area now
+              (same makeGroupFromNames path: Add-on = multi, Drink = single, prices start at 0) */}
+          <OptionGroupsEditor
+            value={form.optionGroups}
+            onChange={(optionGroups) => set({ optionGroups })}
+            fromNames={[
+              { label: "Add-on", names: addonNames, selectType: "multi" },
+              { label: "Drink", names: drinkNames, selectType: "single" },
+            ]}
+            {...groupsProps}
+          />
+        </>
       )}
 
       <div className="flex items-center gap-2 rounded-xl bg-blue-50 px-3 py-2 text-xs text-blue-900">

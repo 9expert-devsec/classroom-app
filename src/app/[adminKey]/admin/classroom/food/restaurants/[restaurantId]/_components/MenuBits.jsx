@@ -8,7 +8,70 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { formatPrice, hasPrice, isRecommendedCategory, menuCategoryIds } from "./menuUi";
+import { channelSummary, formatPrice, hasPrice, isRecommendedCategory, menuCategoryIds } from "./menuUi";
+
+/** TG-1: แท็กช่องทางในฟอร์มเมนู — ฟ้า = คูปองมือถือ */
+export function CouponChannelTag() {
+  return (
+    <span className="inline-flex flex-shrink-0 items-center rounded-md bg-blue-50 px-1.5 py-0.5 align-middle text-[11px] font-medium leading-none text-blue-700">
+      ใช้กับคูปองมือถือ
+    </span>
+  );
+}
+
+/** TG-1: แท็กช่องทางในฟอร์มเมนู — เทาขอบบาง = Kiosk (Set menu) เท่านั้น */
+export function KioskOnlyTag() {
+  return (
+    <span className="inline-flex flex-shrink-0 items-center rounded-md border border-admin-border bg-white px-1.5 py-0.5 align-middle text-[11px] font-medium leading-none text-admin-textMuted">
+      ใช้กับ Kiosk (Set menu) เท่านั้น
+    </span>
+  );
+}
+
+/** TG-1: แท็ก "Kiosk" ขอบบาง (ช่องทาง set menu) */
+export function KioskTag() {
+  return (
+    <span className="inline-flex flex-shrink-0 items-center rounded border border-admin-border px-1 text-[10px] font-medium leading-4 text-admin-textMuted">
+      Kiosk
+    </span>
+  );
+}
+
+/**
+ * TG-1: บรรทัดตัวเลือก (คูปองมือถือ) + บรรทัด Kiosk (เฉพาะเมื่อมี Add-on/Drink)
+ *   inline = มุมมองรายการ: ต่อกันบรรทัดเดียว "ตัวเลือก 2 กลุ่ม · [Kiosk] Add-on 2"
+ */
+export function MenuChannelLines({ menu, inline = false }) {
+  const { groups, kiosk } = channelSummary(menu);
+  const coupon =
+    groups > 0 ? (
+      <span>ตัวเลือก {groups} กลุ่ม</span>
+    ) : (
+      <span className="text-admin-textMuted/70">ไม่มีตัวเลือก</span>
+    );
+  const kioskPart = kiosk ? (
+    <span className="inline-flex items-center gap-1">
+      <KioskTag />
+      {kiosk}
+    </span>
+  ) : null;
+
+  if (inline) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        {coupon}
+        {kioskPart && <span aria-hidden="true">·</span>}
+        {kioskPart}
+      </span>
+    );
+  }
+  return (
+    <div className="space-y-0.5 text-[11px] text-admin-textMuted">
+      <div>{coupon}</div>
+      {kioskPart && <div>{kioskPart}</div>}
+    </div>
+  );
+}
 
 export function MenuImage({ menu, sizes, className = "" }) {
   return (

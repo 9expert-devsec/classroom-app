@@ -102,8 +102,9 @@ export function LinkedGroupCard({
           <span className="truncate text-sm font-semibold text-admin-text" title={g.name}>
             {g.name}
           </span>
+          {/* TG-1: แหล่งของกลุ่ม (sourceSetId) — ชื่อกลุ่มที่ผูกชุด = ชื่อชุดตัวเลือก */}
           <span className="flex-shrink-0 rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700">
-            จากชุด
+            จากชุดตัวเลือก: {g.name}
           </span>
           <span className="flex-shrink-0 text-xs text-admin-textMuted">{summary}</span>
         </div>
@@ -245,7 +246,7 @@ export function DetachPendingCard({ group: g, onUndo, canUp, canDown, onMove }) 
           <div className="flex flex-wrap items-center gap-2">
             <span className="truncate text-sm font-semibold text-admin-text">{g.name}</span>
             <span className="rounded-md bg-admin-surfaceMuted px-1.5 py-0.5 text-[11px] text-admin-textMuted">
-              เฉพาะเมนูนี้
+              ของเมนูนี้
             </span>
           </div>
           <ul className="mt-2 space-y-0.5 text-xs text-admin-text">

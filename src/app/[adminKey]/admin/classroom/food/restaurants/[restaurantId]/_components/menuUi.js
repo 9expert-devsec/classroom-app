@@ -92,16 +92,18 @@ export function formatPrice(price) {
   return `${Number(price).toLocaleString()} บาท`;
 }
 
-// option groups are only mentioned when the menu has some
-export function optionSummary(m) {
-  const groups = (m.optionGroups || []).length;
-  return [
-    `Add-on ${(m.addonIds || []).length}`,
-    `Drink ${(m.drinkIds || []).length}`,
-    groups > 0 ? `ตัวเลือก ${groups} กลุ่ม` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+// TG-1: บรรทัดจำนวนบนการ์ด/รายการ แยกตามช่องทาง
+//   groups = จำนวนกลุ่มตัวเลือก (คูปองมือถือ)
+//   kiosk  = "Add-on n · Drink n" เฉพาะส่วนที่ > 0 ("" = ไม่มีทั้งคู่ -> ไม่แสดงบรรทัด Kiosk)
+export function channelSummary(m) {
+  const addons = (m.addonIds || []).length;
+  const drinks = (m.drinkIds || []).length;
+  return {
+    groups: (m.optionGroups || []).length,
+    kiosk: [addons > 0 ? `Add-on ${addons}` : "", drinks > 0 ? `Drink ${drinks}` : ""]
+      .filter(Boolean)
+      .join(" · "),
+  };
 }
 
 export async function safeJson(res) {
