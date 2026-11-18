@@ -106,6 +106,14 @@ export default function MenuWizard({
 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
 
+  // TG-2: แท็บ Add-on / Drink ในฟอร์ม — ซ่อนเมื่อร้านไม่มีรายการที่เปิดใช้งาน (addons/drinks = isActive != false)
+  //   ยกเว้นเมนูที่เปิดมาแก้มีลิงก์อยู่แล้ว (initial = ค่าตอนเปิดฟอร์ม -> แท็บไม่หายระหว่างเอาออก)
+  //   แท็บของหน้าร้านไม่เกี่ยว
+  const kioskTabs = {
+    addons: addons.length > 0 || initial.addonIds.length > 0,
+    drinks: drinks.length > 0 || initial.drinkIds.length > 0,
+  };
+
   const activeCategories = useMemo(
     () => categories.filter((c) => c.isActive !== false).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)),
     [categories],
@@ -315,6 +323,8 @@ export default function MenuWizard({
                 set={set}
                 addons={addons}
                 drinks={drinks}
+                showAddons={kioskTabs.addons}
+                showDrinks={kioskTabs.drinks}
                 error={optError}
                 groupsProps={groupsProps}
               />
@@ -325,6 +335,8 @@ export default function MenuWizard({
                 categories={categories}
                 addons={addons}
                 drinks={drinks}
+                showAddons={kioskTabs.addons}
+                showDrinks={kioskTabs.drinks}
                 onEditInfo={() => goTo(1)}
                 error=""
               />

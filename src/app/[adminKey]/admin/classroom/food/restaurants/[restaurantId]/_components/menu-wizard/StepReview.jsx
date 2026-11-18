@@ -37,9 +37,7 @@ function LinkedGroupReview({ group: g }) {
             แยกเป็นของเมนูนี้เมื่อบันทึก
           </span>
         ) : (
-          <span className="rounded bg-blue-50 px-1 text-[10px] font-medium text-blue-700">
-            จากชุดตัวเลือก: {g.name}
-          </span>
+          <span className="rounded bg-blue-50 px-1 text-[10px] font-medium text-blue-700">จากชุดตัวเลือก</span>
         )}{" "}
         <span className="font-normal text-admin-textMuted">
           ({eff.required ? "บังคับ" : "ไม่บังคับ"} · {g.selectType === "multi" ? "เลือกได้หลายอย่าง" : "เลือก 1 อย่าง"})
@@ -60,7 +58,18 @@ function LinkedGroupReview({ group: g }) {
   );
 }
 
-export default function StepReview({ form, categories, addons, drinks, onEditInfo, error }) {
+// TG-2: showAddons/showDrinks = กติกาเดียวกับแท็บใน step ② (MenuWizard ตัดสิน)
+export default function StepReview({
+  form,
+  categories,
+  addons,
+  drinks,
+  showAddons = true,
+  showDrinks = true,
+  onEditInfo,
+  error,
+}) {
+  const optionCols = 1 + (showAddons ? 1 : 0) + (showDrinks ? 1 : 0);
   const catById = new Map(sortCategories(categories).map((c) => [String(c._id), c]));
   const cats = sortCategories(categories).filter((c) => form.categoryIds.includes(String(c._id)));
   const pick = (items, ids) => {
@@ -133,21 +142,27 @@ export default function StepReview({ form, categories, addons, drinks, onEditInf
       {/* options */}
       <div>
         <div className="mb-2 text-sm font-semibold">ตัวเลือกเพิ่มเติม</div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <OptionColumn title={`Add-on (${addonNames.length})`} empty={!addonNames.length}>
-            <ul className="list-disc space-y-0.5 pl-4 text-xs">
-              {addonNames.map((n) => (
-                <li key={n}>{n}</li>
-              ))}
-            </ul>
-          </OptionColumn>
-          <OptionColumn title={`Drink (${drinkNames.length})`} empty={!drinkNames.length}>
-            <ul className="list-disc space-y-0.5 pl-4 text-xs">
-              {drinkNames.map((n) => (
-                <li key={n}>{n}</li>
-              ))}
-            </ul>
-          </OptionColumn>
+        <div
+          className={`grid gap-3 ${optionCols === 3 ? "sm:grid-cols-3" : optionCols === 2 ? "sm:grid-cols-2" : ""}`}
+        >
+          {showAddons && (
+            <OptionColumn title={`Add-on (${addonNames.length})`} empty={!addonNames.length}>
+              <ul className="list-disc space-y-0.5 pl-4 text-xs">
+                {addonNames.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+            </OptionColumn>
+          )}
+          {showDrinks && (
+            <OptionColumn title={`Drink (${drinkNames.length})`} empty={!drinkNames.length}>
+              <ul className="list-disc space-y-0.5 pl-4 text-xs">
+                {drinkNames.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+            </OptionColumn>
+          )}
           <OptionColumn
             title={`ตัวเลือก (${form.optionGroups.length} กลุ่ม)`}
             empty={!form.optionGroups.length}

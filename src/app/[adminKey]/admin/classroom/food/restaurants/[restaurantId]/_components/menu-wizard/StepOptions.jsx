@@ -98,8 +98,18 @@ function LinkPicker({ label, items, value, onChange }) {
 }
 
 // OS-3: groupsProps = option-set props passed straight to OptionGroupsEditor
-export default function StepOptions({ form, set, addons, drinks, error, groupsProps = {} }) {
-  const [tab, setTab] = useState("addons");
+// TG-2: ตัวเลือกเป็นแท็บแรก (ค่าเริ่มต้น) · showAddons/showDrinks = แท็บ Add-on/Drink (MenuWizard ตัดสิน)
+export default function StepOptions({
+  form,
+  set,
+  addons,
+  drinks,
+  showAddons = true,
+  showDrinks = true,
+  error,
+  groupsProps = {},
+}) {
+  const [tab, setTab] = useState("options");
 
   const nameOf = (items, ids) => {
     const byId = new Map(items.map((x) => [String(x._id), x.name]));
@@ -109,16 +119,24 @@ export default function StepOptions({ form, set, addons, drinks, error, groupsPr
   const drinkNames = nameOf(drinks, form.drinkIds);
 
   const tabs = [
-    ["addons", `Add-on (${addonNames.length})`],
-    ["drinks", `Drink (${drinkNames.length})`],
     ["options", `ตัวเลือก (${form.optionGroups.length} กลุ่ม)`],
-  ];
+    showAddons && ["addons", `Add-on (${addonNames.length})`],
+    showDrinks && ["drinks", `Drink (${drinkNames.length})`],
+  ].filter(Boolean);
+  const onlyOptions = tabs.length === 1;
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-admin-textMuted">เลือก Add-on หรือ Drink ที่เกี่ยวข้องกับเมนูนี้</p>
+      <p className="text-sm text-admin-textMuted">
+        {onlyOptions ? "ตั้งตัวเลือกของเมนูนี้" : "เลือกตัวเลือก, Add-on หรือ Drink ของเมนูนี้"}
+      </p>
 
-      <div role="tablist" className="grid grid-cols-3 rounded-xl bg-admin-surfaceMuted p-1 text-sm">
+      {/* ตัวเลือกอย่างเดียว -> ไม่มีแถบแท็บ */}
+      {!onlyOptions && (
+      <div
+        role="tablist"
+        className={`grid ${tabs.length === 3 ? "grid-cols-3" : "grid-cols-2"} rounded-xl bg-admin-surfaceMuted p-1 text-sm`}
+      >
         {tabs.map(([k, label]) => (
           <button
             key={k}
@@ -136,9 +154,10 @@ export default function StepOptions({ form, set, addons, drinks, error, groupsPr
           </button>
         ))}
       </div>
+      )}
 
       {/* TG-1: Add-on / Drink = Kiosk (Set menu) เท่านั้น — พื้นเทาอ่อนแยกจากส่วนคูปอง */}
-      {(tab === "addons" || tab === "drinks") && (
+      {((tab === "addons" && showAddons) || (tab === "drinks" && showDrinks)) && (
         <div className="space-y-3 rounded-2xl bg-admin-surfaceMuted/60 p-3">
           <div className="space-y-1">
             <KioskOnlyTag />
@@ -165,7 +184,7 @@ export default function StepOptions({ form, set, addons, drinks, error, groupsPr
       )}
       {tab === "options" && (
         <>
-          {/* TG-1: กลุ่มตัวเลือก = คูปองมือถือ */}
+          {/* TG-1: กลุ่มตัวเลือก = คูปอง */}
           <div className="space-y-1">
             <CouponChannelTag />
             <p className="text-xs text-admin-textMuted">ผู้เรียนเลือกตัวเลือกเหล่านี้ตอนสั่งผ่านมือถือ</p>

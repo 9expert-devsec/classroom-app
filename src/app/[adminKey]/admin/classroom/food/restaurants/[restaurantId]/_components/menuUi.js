@@ -93,7 +93,7 @@ export function formatPrice(price) {
 }
 
 // TG-1: บรรทัดจำนวนบนการ์ด/รายการ แยกตามช่องทาง
-//   groups = จำนวนกลุ่มตัวเลือก (คูปองมือถือ)
+//   groups = จำนวนกลุ่มตัวเลือก (คูปอง)
 //   kiosk  = "Add-on n · Drink n" เฉพาะส่วนที่ > 0 ("" = ไม่มีทั้งคู่ -> ไม่แสดงบรรทัด Kiosk)
 export function channelSummary(m) {
   const addons = (m.addonIds || []).length;

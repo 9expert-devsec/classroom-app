@@ -102,9 +102,9 @@ export function LinkedGroupCard({
           <span className="truncate text-sm font-semibold text-admin-text" title={g.name}>
             {g.name}
           </span>
-          {/* TG-1: แหล่งของกลุ่ม (sourceSetId) — ชื่อกลุ่มที่ผูกชุด = ชื่อชุดตัวเลือก */}
+          {/* TG-1/TG-2: แหล่งของกลุ่ม (sourceSetId) — ชื่อกลุ่มข้าง ๆ = ชื่อชุดตัวเลือกอยู่แล้ว */}
           <span className="flex-shrink-0 rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700">
-            จากชุดตัวเลือก: {g.name}
+            จากชุดตัวเลือก
           </span>
           <span className="flex-shrink-0 text-xs text-admin-textMuted">{summary}</span>
         </div>

@@ -10,11 +10,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { channelSummary, formatPrice, hasPrice, isRecommendedCategory, menuCategoryIds } from "./menuUi";
 
-/** TG-1: แท็กช่องทางในฟอร์มเมนู — ฟ้า = คูปองมือถือ */
+/** TG-1: แท็กช่องทางในฟอร์มเมนู — ฟ้า = คูปอง */
 export function CouponChannelTag() {
   return (
     <span className="inline-flex flex-shrink-0 items-center rounded-md bg-blue-50 px-1.5 py-0.5 align-middle text-[11px] font-medium leading-none text-blue-700">
-      ใช้กับคูปองมือถือ
+      ใช้กับคูปอง
     </span>
   );
 }
@@ -38,7 +38,7 @@ export function KioskTag() {
 }
 
 /**
- * TG-1: บรรทัดตัวเลือก (คูปองมือถือ) + บรรทัด Kiosk (เฉพาะเมื่อมี Add-on/Drink)
+ * TG-1: บรรทัดตัวเลือก (คูปอง) + บรรทัด Kiosk (เฉพาะเมื่อมี Add-on/Drink)
  *   inline = มุมมองรายการ: ต่อกันบรรทัดเดียว "ตัวเลือก 2 กลุ่ม · [Kiosk] Add-on 2"
  */
 export function MenuChannelLines({ menu, inline = false }) {
