@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImageOff, Info, Pencil, ShoppingCart, Trash2 } from "lucide-react";
+import { Info, Pencil, ShoppingCart, Trash2 } from "lucide-react";
 
 import {
   readCart,
@@ -26,6 +26,7 @@ import CountdownBanner from "../_components/CountdownBanner";
 import ShellScroll from "../_components/ShellScroll";
 import QtyStepper from "../_components/QtyStepper";
 import OptionLines, { groupsFromCartLine } from "../_components/OptionLines";
+import MenuThumb from "../_components/MenuThumb";
 
 const NETWORK_ERROR = "เชื่อมต่อไม่สำเร็จ กรุณาลองอีกครั้ง";
 const GENERIC_ERROR = "เกิดข้อผิดพลาด กรุณาลองใหม่";
@@ -107,18 +108,11 @@ function LineCard({ line, menu, bad, max, onCapped, onQty, onRemove, onEdit }) {
         bad ? "ring-2 ring-[#c2453e]" : "",
       ].join(" ")}
     >
-      {menu.image ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={menu.image}
-          alt={menu.name}
-          className="h-16 w-16 shrink-0 rounded-xl bg-slate-100 object-cover"
-        />
-      ) : (
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-300">
-          <ImageOff className="h-5 w-5" />
-        </div>
-      )}
+      <MenuThumb
+        src={menu.image}
+        alt={menu.name}
+        className="h-16 w-16 shrink-0 rounded-xl bg-slate-100 object-cover"
+      />
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start justify-between gap-2">
           {/* ชื่อ + ตัวเลือก = ปุ่มเดียว -> หน้ารายละเอียดโหมดแก้ไขบรรทัดนี้ */}

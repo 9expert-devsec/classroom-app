@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, ChevronLeft, ImageOff, Ticket } from "lucide-react";
+import { Plus, ChevronLeft, Ticket } from "lucide-react";
 
 import {
   readCart,
@@ -26,6 +26,7 @@ import BudgetBar from "../../_components/BudgetBar";
 import CountdownBanner from "../../_components/CountdownBanner";
 import ShellScroll from "../../_components/ShellScroll";
 import ItemSheet from "../../_components/ItemSheet";
+import MenuThumb from "../../_components/MenuThumb";
 import ClearCartSheet, { cartSignature } from "../../_components/ClearCartSheet";
 
 /* ---------------- menu row ---------------- */
@@ -57,18 +58,12 @@ function MenuRow({ m, qty, locked, onInc, onOpenSheet, onOpen }) {
         onClick={() => !out && onOpen(m)}
         className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-not-allowed"
       >
-        {m.image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={m.image}
-            alt={m.name}
-            className="h-16 w-16 shrink-0 rounded-xl bg-slate-100 object-cover"
-          />
-        ) : (
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-300">
-            <ImageOff className="h-5 w-5" />
-          </div>
-        )}
+        {/* NI-1: ไม่มีรูป / รูปเสีย -> ไม่มีกรอบ ข้อความชิดซ้าย (แถวยังสูง ≥ 44px จากปุ่ม +) */}
+        <MenuThumb
+          src={m.image}
+          alt={m.name}
+          className="h-16 w-16 shrink-0 rounded-xl bg-slate-100 object-cover"
+        />
         <div className="min-w-0">
           <p className="text-[16px] font-medium leading-snug text-[color:var(--navy)]">{m.name}</p>
           <p className="mt-0.5 text-[14px] text-[color:var(--gray)]">

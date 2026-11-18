@@ -7,9 +7,10 @@
 //   ปุ่มล่าง "สั่งรายการนี้เพิ่ม" -> บรรทัดใหม่
 // ใช้กรอบ/scrim เดียวกับชีตเปลี่ยนร้าน (SheetFrame): Esc / แตะ scrim / แตะแถบจับ = ปิด
 import { useEffect, useRef } from "react";
-import { ImageOff, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 
 import { unitPriceOf } from "@/lib/lunchCart.client";
+import MenuThumb from "./MenuThumb";
 import { SheetFrame } from "./ChangeShopSheet";
 import OptionLines, { groupsFromCartLine } from "./OptionLines";
 
@@ -65,18 +66,10 @@ export default function ItemSheet({ menu, lines, capped = false, onEditLine, onA
                 aria-label={`แก้ไข ${menu.name}${summary ? ` ${summary}` : ""} จำนวน ${l.qty}`}
                 className="flex w-full items-center gap-3 py-3 text-left transition active:bg-slate-50"
               >
-                {menu.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={menu.image}
-                    alt=""
-                    className="h-12 w-12 shrink-0 rounded-xl bg-slate-100 object-cover"
-                  />
-                ) : (
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-300">
-                    <ImageOff className="h-5 w-5" />
-                  </span>
-                )}
+                <MenuThumb
+                  src={menu.image}
+                  className="h-12 w-12 shrink-0 rounded-xl bg-slate-100 object-cover"
+                />
                 <span className="block min-w-0 flex-1">
                   {groups.length ? (
                     <OptionLines groups={groups} note={l.note} inline />

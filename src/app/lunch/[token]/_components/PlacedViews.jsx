@@ -4,13 +4,14 @@
 //   ThankYouView : มาจากการ submit (?done=1) — 4 แบบ: stock/e-coupon × order/at_shop
 //   RescanView   : สแกน QR เดิมซ้ำ — ดูอย่างเดียว ไม่มีปุ่มพาไปสั่ง
 import Image from "next/image";
-import { ArrowRightLeft, Check, ImageOff, Info, Lock } from "lucide-react";
+import { ArrowRightLeft, Check, Info, Lock } from "lucide-react";
 
 import { LogoTile, LOGO, LOGO_W, LOGO_H } from "./Shell";
 import CouponCard from "./CouponCards";
 import StockThankYouView, { ShopTile } from "./StockThankYou";
 import CollapsibleOrder from "./CollapsibleOrder";
 import OptionLines, { groupsFromOrderLine } from "./OptionLines";
+import MenuThumb from "./MenuThumb";
 
 function SuccessIcon() {
   return (
@@ -167,18 +168,11 @@ export function RescanView({ order, dateLabel, token }) {
           <div className="flex flex-col gap-2">
             {(order.lines || []).map((l, i) => (
               <div key={i} className="flex gap-3 rounded-2xl bg-white p-3 shadow-sm">
-                {l.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={l.image}
-                    alt={l.name}
-                    className="h-14 w-14 shrink-0 rounded-xl bg-slate-100 object-cover"
-                  />
-                ) : (
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-300">
-                    <ImageOff className="h-5 w-5" />
-                  </div>
-                )}
+                <MenuThumb
+                  src={l.image}
+                  alt={l.name}
+                  className="h-14 w-14 shrink-0 rounded-xl bg-slate-100 object-cover"
+                />
                 <div className="min-w-0 flex-1">
                   <div className="flex justify-between gap-2">
                     <p className="text-[14px] font-medium text-[#0d1b2a]">{l.name}</p>

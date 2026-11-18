@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Check, ImageOff } from "lucide-react";
+import { ChevronLeft, Check } from "lucide-react";
 
 import {
   readCart,
@@ -22,6 +22,7 @@ import {
 } from "@/lib/lunchCart.client";
 import { useCapToast } from "../../../../_components/CapToast";
 import { menuHeroSrc } from "@/lib/menuImage";
+import { cleanImageSrc } from "../../../../_components/MenuThumb";
 import { selectionCountError } from "@/lib/optionGroupRules";
 import { StickyBottom } from "../../../../_components/Shell";
 import ShellScroll from "../../../../_components/ShellScroll";
@@ -124,10 +125,12 @@ function ChoiceRow({ group, choice, on, onToggle, disabled = false }) {
  * รูปเมนูกรอบ 4:3 เต็มความกว้าง (รูปเดียว ไม่มีพื้นหลังเบลอ)
  *   1) รูปเมนูบน Cloudinary -> URL ที่ผ่าน AI upscale + c_fill 4:3 (menuHeroSrc) แสดงเต็มกรอบ
  *   2) โหลดไม่ได้ / ไม่ใช่รูป Cloudinary -> รูปต้นฉบับขนาดจริงตรงกลาง บนพื้นเรียบ (ไม่เกินกรอบ)
- *   3) ต้นฉบับก็โหลดไม่ได้ -> ImageOff
+ *   3) ต้นฉบับก็โหลดไม่ได้ -> NI-1: ไม่มี hero เลย (ไม่มีกรอบ/ไอคอน) เนื้อหาขึ้นชิดใต้แถบบน
+ * NI-1: ไม่มีรูป (null / ว่าง / ช่องว่างล้วน) -> ไม่มี hero เลยเหมือนกัน
  * ระหว่างโหลดกรอบคงขนาดไว้ (bg-slate-100) แล้วค่อย fade รูปเข้า
  */
-function MenuHero({ src, alt }) {
+function MenuHero({ src: rawSrc, alt }) {
+  const src = cleanImageSrc(rawSrc);
   const upscaled = useMemo(() => menuHeroSrc(src), [src]);
   const imgRef = useRef(null);
   // stage: upscaled | original | error ; loaded: รูปของ stage ปัจจุบันโหลดเสร็จแล้ว
@@ -162,17 +165,7 @@ function MenuHero({ src, alt }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage]);
 
-  if (!src || stage === "error") {
-    return (
-      <div
-        data-testid="menu-hero"
-        data-mode="fallback"
-        className="flex aspect-[4/3] w-full items-center justify-center bg-slate-100 text-slate-300"
-      >
-        <ImageOff className="h-10 w-10" />
-      </div>
-    );
-  }
+  if (!src || stage === "error") return null;
 
   const isUpscaled = stage === "upscaled";
 
@@ -440,9 +433,8 @@ export default function MenuDetailClient({
 
       <ShellScroll ref={scrollRef}>
         <div className="pb-6">
-          <div className="relative">
-            <MenuHero src={menu.image} alt={menu.name} />
-          </div>
+          {/* NI-1: ไม่มีรูป -> MenuHero = null, ปุ่มกลับอยู่ในแถบบนอยู่แล้ว (ไม่ได้ลอยบน hero) */}
+          <MenuHero src={menu.image} alt={menu.name} />
 
           <div className="flex flex-col gap-5 px-4 py-4">
             <div>
