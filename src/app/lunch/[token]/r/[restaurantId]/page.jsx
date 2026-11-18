@@ -13,7 +13,6 @@ import {
   LUNCH_GATE,
   deadlineLabel,
 } from "@/lib/lunchGuards.server";
-import { getDaySet } from "@/lib/couponAvailability.server";
 import { loadRestaurantMenu } from "@/lib/lunchMenu.server";
 
 import { Shell, NoticeScreen } from "../../_components/Shell";
@@ -80,8 +79,7 @@ export default async function RestaurantMenuPage({ params, searchParams }) {
   }
 
   // ---- เมนูของร้านนี้สำหรับวันนั้น ----
-  const daySet = await getDaySet(session.class?.dayYMD);
-  const { categories, menus } = await loadRestaurantMenu({ daySet, restaurantId });
+  const { categories, menus } = await loadRestaurantMenu({ restaurantId, dayYMD: session.class?.dayYMD });
 
   return (
     <Shell>

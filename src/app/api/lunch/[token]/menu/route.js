@@ -57,7 +57,7 @@ export async function GET(req, { params }) {
       );
     }
 
-    const { categories, menus } = await loadRestaurantMenu({ daySet, restaurantId });
+    const { categories, menus } = await loadRestaurantMenu({ restaurantId, dayYMD: ymd });
 
     return NextResponse.json(
       { restaurantId, dayYMD: ymd, categories, menus },

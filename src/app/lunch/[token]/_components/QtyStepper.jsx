@@ -4,12 +4,22 @@
  * ปุ่ม − / + ของจำนวน (หน้าตาตาม mockup)
  * ต่างจาก mockup: ไม่ต่ำกว่า min และไม่เกิน max — ลดถึง 0 เพื่อลบบรรทัดไม่ได้
  * การลบบรรทัดต้องกดถังขยะเท่านั้น
+ * MS-1: ส่ง onCapped มา = ถึง max แล้วปุ่ม + เป็นสีเทา (aria-disabled) แต่ยังแตะได้ -> onCapped() แจ้งเตือน
  */
-export default function QtyStepper({ qty, onChange, min = 1, max = 20, size = "md", disabled = false }) {
+export default function QtyStepper({
+  qty,
+  onChange,
+  min = 1,
+  max = 20,
+  size = "md",
+  disabled = false,
+  onCapped = null,
+}) {
   const sm = size === "sm";
   const dim = sm ? "h-8 w-8 text-lg" : "h-11 w-11 text-2xl";
   const atMin = qty <= min;
   const atMax = qty >= max;
+  const soft = atMax && !!onCapped && !disabled;
 
   return (
     <div className="flex items-center gap-1" data-testid="qty-stepper">
@@ -30,10 +40,16 @@ export default function QtyStepper({ qty, onChange, min = 1, max = 20, size = "m
       </span>
       <button
         type="button"
-        onClick={() => !atMax && onChange(qty + 1)}
-        disabled={disabled || atMax}
+        onClick={() => {
+          if (soft) onCapped();
+          else if (!atMax) onChange(qty + 1);
+        }}
+        disabled={disabled || (atMax && !soft)}
+        aria-disabled={soft || undefined}
         aria-label="เพิ่ม"
-        className={`${dim} flex items-center justify-center rounded-xl bg-[#2486ff] leading-none text-white transition hover:bg-[#005cff] active:scale-90 disabled:cursor-not-allowed disabled:bg-slate-300`}
+        className={`${dim} flex items-center justify-center rounded-xl leading-none text-white transition active:scale-90 disabled:cursor-not-allowed disabled:bg-slate-300 ${
+          soft ? "bg-slate-300" : "bg-[#2486ff] hover:bg-[#005cff]"
+        }`}
       >
         +
       </button>

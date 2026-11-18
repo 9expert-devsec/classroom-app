@@ -24,6 +24,7 @@ import {
   confirmReturn,
   CouponStockError,
 } from "@/lib/couponStock.server";
+import { releaseMenuStock } from "@/lib/menuStock.server";
 import { reissueDeadline, finalCloseAt, finalCloseLabel, toBkkYMD } from "@/lib/lunchConfig";
 import { lunchNow } from "@/lib/lunchClock.server";
 import { classDayIndexToday, bangkokHM } from "@/lib/classDates";
@@ -272,6 +273,17 @@ export async function cancelLunchOrder({
         .lean();
       if (fresh?.redeemedAt) fail(409, "already_used", ALREADY_USED_MESSAGE);
       fail(409, "conflict", "ออเดอร์เพิ่งถูกเปลี่ยนสถานะ กรุณาลองใหม่");
+    }
+
+    // MS-1: ใบที่สั่งเมนูไว้ (ordered) คืนจำนวนเมนูต่อวันใน transaction เดียวกัน
+    //       ทุกการยกเลิก (admin cancel / cancelCoupon / cancelForEdit / reassign) ผ่านจุดนี้
+    if (order.status === "ordered" && (order.lines || []).length > 0) {
+      await releaseMenuStock({
+        restaurantId: order.restaurantId,
+        dayYMD: order.dayYMD,
+        lines: order.lines,
+        session,
+      });
     }
 
     result = { order, statusBefore: order.status, couponEffect, stockStatusAfter };

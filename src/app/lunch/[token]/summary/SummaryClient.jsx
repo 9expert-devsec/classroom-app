@@ -16,9 +16,11 @@ import {
   clearCartLines,
   switchRestaurant,
   lineOptionError,
+  menuRoom,
   MIN_QTY,
-  MAX_QTY,
+  MENU_CAP_MESSAGE,
 } from "@/lib/lunchCart.client";
+import { useCapToast } from "../_components/CapToast";
 import { LogoTile, StickyBottom } from "../_components/Shell";
 import CountdownBanner from "../_components/CountdownBanner";
 import ShellScroll from "../_components/ShellScroll";
@@ -92,7 +94,8 @@ function FinalConfirmModal({ restaurant, count, total, budget, busy, error, noti
 
 /* ---------------- line ---------------- */
 
-function LineCard({ line, menu, bad, onQty, onRemove, onEdit }) {
+// MS-1: max = เพดานของบรรทัดนี้ (เพดานของเมนู − บรรทัดอื่นของเมนูเดียวกัน) · ถึงแล้วแตะ + = onCapped
+function LineCard({ line, menu, bad, max, onCapped, onQty, onRemove, onEdit }) {
   const groups = groupsFromCartLine(line, menu);
   const lineTotal = unitPriceOf(line, menu) * line.qty;
 
@@ -155,7 +158,8 @@ function LineCard({ line, menu, bad, onQty, onRemove, onEdit }) {
               qty={line.qty}
               onChange={onQty}
               min={MIN_QTY}
-              max={MAX_QTY}
+              max={Math.max(MIN_QTY, max)}
+              onCapped={onCapped}
               size="sm"
             />
             <span
@@ -184,6 +188,7 @@ export default function SummaryClient({
   const router = useRouter();
 
   const [cart, setCart] = useState(null);
+  const [showCapToast, capToast] = useCapToast();
   const [nickname, setNickname] = useState("");
   const [menus, setMenus] = useState(null);
   const [loadError, setLoadError] = useState("");
@@ -353,7 +358,7 @@ export default function SummaryClient({
         return;
       }
 
-      // ข้อมูลไม่ผ่าน (เมนูหมด/ราคาไม่ได้ตั้ง/ตัวเลือกเปลี่ยน ฯลฯ)
+      // ข้อมูลไม่ผ่าน (เมนูหมด/ราคาไม่ได้ตั้ง/ตัวเลือกเปลี่ยน ฯลฯ) — MS-1: menu_stock_short (จำนวนไม่พอ) มาทางนี้ด้วย
       if (res.status === 422) {
         setConfirmOpen(false);
         setPageError(data?.error || GENERIC_ERROR);
@@ -495,6 +500,8 @@ export default function SummaryClient({
                     line={l}
                     menu={m}
                     bad={badLine === i || staleLines.has(i)}
+                    max={menuRoom(cart, m, l.lineKey)}
+                    onCapped={() => showCapToast(MENU_CAP_MESSAGE)}
                     onQty={(q) => persist(setLineQty(cart, l.lineKey, q))}
                     onRemove={() => persist(removeLine(cart, l.lineKey))}
                     onEdit={() =>
@@ -572,6 +579,8 @@ export default function SummaryClient({
           onConfirm={submit}
         />
       ) : null}
+
+      {capToast}
     </>
   );
 }

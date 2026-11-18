@@ -19,11 +19,7 @@ const FoodDayEntrySchema = new mongoose.Schema(
     //    coupon = ร้านคูปอง (pre-order)
     //    closed = ปิดรับวันนั้น
     mode: { type: String, enum: ["set", "coupon", "closed"], default: "set" },
-    // ✅ เมนูที่ร้านแจ้งว่าหมดเฉพาะวันนั้น
-    soldOutMenuIds: {
-      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "FoodMenu" }],
-      default: [],
-    },
+    // MS-1: soldOutMenuIds ถูกถอดออก — "หมดวันนี้" ของร้านคูปองอยู่ที่ MenuDailyStock (limit = 0)
   },
   { _id: false }
 );
@@ -47,7 +43,7 @@ const FoodDaySetSchema = new mongoose.Schema(
       ref: "FoodDaySet",
       default: null,
     },
-    entries: [FoodDayEntrySchema], // [{ restaurant, set, mode, soldOutMenuIds }]
+    entries: [FoodDayEntrySchema], // [{ restaurant, set, mode }]
   },
   { timestamps: true }
 );

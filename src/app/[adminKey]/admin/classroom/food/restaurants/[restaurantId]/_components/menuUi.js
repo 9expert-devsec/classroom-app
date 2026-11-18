@@ -2,7 +2,8 @@
 import { useCallback } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-export const TABS = ["menus", "sets", "addons", "drinks", "optionsets"];
+// MS-1: "stock" แสดงเฉพาะร้านที่เปิดคูปอง (หน้าเพจตกไปแท็บเมนูเองถ้าไม่ใช่)
+export const TABS = ["menus", "sets", "addons", "drinks", "optionsets", "stock"];
 export const PAGE_SIZES = [12, 24, 48];
 export const SORTS = ["order", "name", "price", "count"]; // count: sets tab
 export const VIEWS = ["grid", "list"];

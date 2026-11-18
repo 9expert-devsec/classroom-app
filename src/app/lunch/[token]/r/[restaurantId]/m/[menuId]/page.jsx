@@ -11,7 +11,6 @@ import {
   LUNCH_GATE,
   deadlineLabel,
 } from "@/lib/lunchGuards.server";
-import { getDaySet } from "@/lib/couponAvailability.server";
 import { loadRestaurantMenu } from "@/lib/lunchMenu.server";
 
 import { Shell } from "../../../../_components/Shell";
@@ -41,8 +40,7 @@ export default async function MenuDetailPage({ params, searchParams }) {
     redirect(`/lunch/${token}/r/${restaurantId}`);
   }
 
-  const daySet = await getDaySet(session.class?.dayYMD);
-  const { menus } = await loadRestaurantMenu({ daySet, restaurantId });
+  const { menus } = await loadRestaurantMenu({ restaurantId, dayYMD: session.class?.dayYMD });
   const menu = menus.find((m) => m.id === menuId);
   const backHref = `/lunch/${token}/r/${restaurantId}`;
 

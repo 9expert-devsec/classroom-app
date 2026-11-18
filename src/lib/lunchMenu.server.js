@@ -4,6 +4,7 @@
 // และ GET /api/lunch/[token]/menu ใช้ร่วมกัน ราคาใน DTO เป็นของปัจจุบันเสมอ
 import FoodMenu from "@/models/FoodMenu";
 import FoodMenuCategory from "@/models/FoodMenuCategory";
+import { loadDayStock, menuAvailability } from "@/lib/menuStock.server";
 
 /** daySet entry ของร้านนั้น (อาจเป็น undefined) */
 export function entryOf(daySet, restaurantId) {
@@ -12,12 +13,12 @@ export function entryOf(daySet, restaurantId) {
   );
 }
 
-export async function loadRestaurantMenu({ daySet, restaurantId }) {
-  const entry = entryOf(daySet, restaurantId);
-  // เมนูที่ร้านแจ้งว่าหมดเฉพาะวันนี้
-  const soldOut = new Set((entry?.soldOutMenuIds || []).map((x) => String(x)));
-
-  const [categories, menus] = await Promise.all([
+/**
+ * dayYMD = วันของออเดอร์ (order.dayYMD) — จำนวนเมนูต่อวัน (MS-1) อ่านจาก MenuDailyStock ของวันนั้น
+ * DTO บอกผู้เรียนแค่ unavailableToday + maxQty (เพดานรวมในตะกร้า) — ไม่มี limit / used / จำนวนที่เหลือ
+ */
+export async function loadRestaurantMenu({ restaurantId, dayYMD }) {
+  const [categories, menus, stock] = await Promise.all([
     FoodMenuCategory.find({ restaurant: restaurantId, isActive: { $ne: false } })
       .sort({ sortOrder: 1, createdAt: 1 })
       .select("name")
@@ -31,6 +32,7 @@ export async function loadRestaurantMenu({ daySet, restaurantId }) {
       .sort({ sortOrder: 1, name: 1 })
       .select("name imageUrl price description categoryIds optionGroups")
       .lean(),
+    loadDayStock(restaurantId, dayYMD),
   ]);
 
   return {
@@ -42,7 +44,7 @@ export async function loadRestaurantMenu({ daySet, restaurantId }) {
       price: m.price ?? null,
       description: m.description || "",
       categoryIds: (m.categoryIds || []).map((x) => String(x)),
-      unavailableToday: soldOut.has(String(m._id)),
+      ...menuAvailability(stock.get(String(m._id))),
       optionGroups: (m.optionGroups || []).map((g) => ({
         id: String(g._id),
         name: g.name || "",

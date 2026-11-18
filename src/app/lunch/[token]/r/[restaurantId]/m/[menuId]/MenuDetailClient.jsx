@@ -17,8 +17,10 @@ import {
   enterRestaurant,
   MAX_NOTE,
   MIN_QTY,
-  MAX_QTY,
+  menuRoom,
+  MENU_CAP_MESSAGE,
 } from "@/lib/lunchCart.client";
+import { useCapToast } from "../../../../_components/CapToast";
 import { menuHeroSrc } from "@/lib/menuImage";
 import { selectionCountError } from "@/lib/optionGroupRules";
 import { StickyBottom } from "../../../../_components/Shell";
@@ -334,6 +336,11 @@ export default function MenuDetailClient({
   const previewOver = preview - budget;
   const removing = editing && qty === 0;
 
+  // MS-1: เพดานของบรรทัดนี้ = เพดานของเมนู − จำนวนของเมนูนี้ในบรรทัดอื่นในตะกร้า (ไม่บอกจำนวนที่เหลือ)
+  const room = menuRoom(cart, menu, editLine?.lineKey || "");
+  const overCap = !removing && qty > room;
+  const [showCapToast, capToast] = useCapToast();
+
   // แก้/ลบเสร็จ -> กลับที่มา (ตะกร้า / ชีตของเมนูนี้ ถ้ายังมีบรรทัดเหลือ / รายการเมนู)
   function backAfterEdit(next) {
     if (from === "cart") {
@@ -358,6 +365,11 @@ export default function MenuDetailClient({
       const next = removeLine(cart, editLine.lineKey);
       writeCart(token, next);
       backAfterEdit(next);
+      return;
+    }
+
+    if (overCap) {
+      showCapToast(MENU_CAP_MESSAGE);
       return;
     }
 
@@ -507,7 +519,14 @@ export default function MenuDetailClient({
             <div className="flex items-center justify-between">
               <span className="text-[15px] font-semibold text-[#0d1b2a]">จำนวน</span>
               {/* แก้ไข: ลดถึง 0 ได้ (= ลบบรรทัดนี้) */}
-              <QtyStepper qty={qty} onChange={setQty} min={editing ? 0 : MIN_QTY} max={MAX_QTY} />
+              {/* MS-1: max = เพดานของบรรทัดนี้ (ถึงแล้ว + เป็นสีเทา แตะแล้วแจ้งเตือน) */}
+              <QtyStepper
+                qty={qty}
+                onChange={setQty}
+                min={editing ? 0 : MIN_QTY}
+                max={Math.max(room, editing ? 0 : MIN_QTY)}
+                onCapped={() => showCapToast(MENU_CAP_MESSAGE)}
+              />
             </div>
           </div>
         </div>
@@ -539,17 +558,22 @@ export default function MenuDetailClient({
             data-testid="detail-add"
             onClick={commit}
             disabled={conflict || belowMin}
+            aria-disabled={overCap || undefined}
             className={[
               "h-12 w-full rounded-xl text-[15px] font-semibold text-white shadow-sm transition",
-              !conflict && !belowMin
+              !conflict && !belowMin && !overCap
                 ? "bg-[#2486ff] hover:bg-[#005cff] active:scale-[0.99]"
-                : "cursor-not-allowed bg-slate-300",
+                : overCap && !conflict && !belowMin
+                  ? "bg-slate-300"
+                  : "cursor-not-allowed bg-slate-300",
             ].join(" ")}
           >
             {editing ? "อัปเดตรายการ" : "เพิ่มลงตะกร้า"} · {thisTotal} บาท
           </button>
         )}
       </StickyBottom>
+
+      {capToast}
 
       {switchOpen ? (
         <SwitchConfirmSheet

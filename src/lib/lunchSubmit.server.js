@@ -18,10 +18,12 @@ import Restaurant from "@/models/Restaurant";
 
 import {
   LUNCH_BUDGET_THB,
+  LUNCH_LINE_MAX_QTY,
   isValidNickname,
   finalCloseAt,
   finalCloseLabel,
 } from "@/lib/lunchConfig";
+import { loadDayStock, menuAvailability, reserveMenuStock } from "@/lib/menuStock.server";
 import { lunchNow } from "@/lib/lunchClock.server";
 import { getDaySet, getCouponAvailability } from "@/lib/couponAvailability.server";
 import { assignCode } from "@/lib/couponStock.server";
@@ -33,8 +35,11 @@ import { selectionCountError } from "@/lib/optionGroupRules";
 /* ---------------- limits ---------------- */
 
 export const MAX_LINES = 30;
-export const MAX_QTY = 20;
+export const MAX_QTY = LUNCH_LINE_MAX_QTY;
 export const MAX_NOTE = 200;
+// MS-1: จำนวนเมนูต่อวันไม่พอ (ตัดสินใน transaction) — ไม่บอกจำนวนที่เหลือ · 422 = เส้นทาง "บรรทัดไม่ผ่าน" (ไม่ล้างตะกร้า)
+export const MENU_STOCK_SHORT_MESSAGE =
+  "เมนูนี้เหลือไม่พอตามจำนวนที่เลือก กรุณาลดจำนวนหรือเลือกเมนูอื่น";
 // R5-7: กระดาษหมดระหว่างเลือกร้านกับยืนยัน (ร้านตั้ง fallback) — หน้ายืนยันแสดงข้อความนี้ก่อนออก e-coupon
 export const COUPON_MODE_CHANGED_MESSAGE = "คูปองกระดาษหมดแล้ว — จะได้รับ E-coupon แสดงที่ร้านแทน";
 
@@ -79,24 +84,24 @@ function asInt(x) {
  * ตรวจ lines + คิดราคาใหม่ทั้งหมดจากข้อมูลใน DB
  * ราคา/ชื่อ ที่ client ส่งมาถูกทิ้งทั้งหมดโดยตั้งใจ
  */
-export async function buildLines({ rawLines, restaurantId, daySet }) {
+export async function buildLines({ rawLines, restaurantId, dayYMD }) {
   const lines = Array.isArray(rawLines) ? rawLines : [];
 
   if (lines.length < 1 || lines.length > MAX_LINES) {
     fail(422, "lines_count", `จำนวนรายการต้องอยู่ระหว่าง 1 ถึง ${MAX_LINES}`);
   }
 
-  const entry = (daySet?.entries || []).find(
-    (e) => String(e.restaurant) === String(restaurantId),
-  );
-  const soldOut = new Set((entry?.soldOutMenuIds || []).map((x) => String(x)));
-
   const menuIds = lines.map((l) => String(l?.menuId || ""));
-  const menus = await FoodMenu.find({
-    _id: { $in: menuIds.filter((x) => mongoose.Types.ObjectId.isValid(x)) },
-    restaurant: restaurantId,
-    isActive: { $ne: false },
-  }).lean();
+  const validIds = menuIds.filter((x) => mongoose.Types.ObjectId.isValid(x));
+  const [menus, stock] = await Promise.all([
+    FoodMenu.find({
+      _id: { $in: validIds },
+      restaurant: restaurantId,
+      isActive: { $ne: false },
+    }).lean(),
+    // MS-1: หมดวันนี้ = limit - used <= 0 (ตรวจก่อนเพื่อบอกบรรทัด — ตัวตัดสินจริงคือ reserve ใน transaction)
+    loadDayStock(restaurantId, dayYMD, { menuIds: validIds }),
+  ]);
   const menuById = new Map(menus.map((m) => [String(m._id), m]));
 
   const out = [];
@@ -110,7 +115,7 @@ export async function buildLines({ rawLines, restaurantId, daySet }) {
     if (!menu) {
       fail(422, "menu_not_found", "เมนูนี้ไม่มีอยู่ในร้านที่เลือก", at);
     }
-    if (soldOut.has(String(menu._id))) {
+    if (menuAvailability(stock.get(String(menu._id))).unavailableToday) {
       fail(422, "menu_sold_out", `เมนู "${menu.name}" วันนี้หมดแล้ว`, at);
     }
     if (menu.price === null || menu.price === undefined) {
@@ -307,7 +312,7 @@ export async function submitLunchOrder({ order, body, now = lunchNow() }) {
     const built = await buildLines({
       rawLines: body?.lines,
       restaurantId,
-      daySet,
+      dayYMD: order.dayYMD,
     });
     lines = built.lines;
     itemsTotal = built.itemsTotal;
@@ -339,6 +344,23 @@ export async function submitLunchOrder({ order, body, now = lunchNow() }) {
         let couponSource = "";
         let stockCodeId = null;
         let eCouponCode;
+
+        // MS-1: จองจำนวนเมนูต่อวัน (เฉพาะโหมดเลือกเมนู) — ไม่พอ = ยกเลิกทั้ง transaction ออเดอร์ยัง pending
+        //       ชี้บรรทัดแรกของเมนูนั้น ไม่บอกจำนวนที่เหลือ
+        if (mode === "order") {
+          const reserved = await reserveMenuStock({
+            restaurantId: restaurant._id,
+            dayYMD: order.dayYMD,
+            lines,
+            session,
+          });
+          if (!reserved.ok) {
+            const lineIndex = lines.findIndex((l) => String(l.menuId) === reserved.menuId);
+            fail(422, "menu_stock_short", MENU_STOCK_SHORT_MESSAGE, {
+              lineIndex: lineIndex >= 0 ? lineIndex : undefined,
+            });
+          }
+        }
 
         // ร้าน stock ใช้กระดาษก่อนเสมอ — กระดาษหมดแล้วร้านตั้ง fallback ไว้ -> e-coupon แบบร้าน A
         const code = usesCouponStock

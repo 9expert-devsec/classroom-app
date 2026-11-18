@@ -352,9 +352,36 @@ export function lineOptionError(line, menu) {
   return "";
 }
 
-/** เมนูนี้กด "+" เพิ่มเลยได้ไหม (ไม่มีกลุ่มตัวเลือกที่บังคับ) */
-export function canQuickAdd(menu) {
+/* ---------------- MS-1: เพดานจำนวนต่อเมนู ---------------- */
+
+// ข้อความเดียวเมื่อกด "+" ตอนถึงเพดาน — ไม่บอกจำนวนที่เหลือ
+export const MENU_CAP_MESSAGE = "เมนูนี้สั่งเพิ่มได้ไม่เกินจำนวนนี้แล้ว";
+
+/** เพดานจำนวนรวมของเมนูนี้ในตะกร้า (ทุกบรรทัด) จาก DTO — ไม่มีค่า = MAX_QTY */
+export function menuCap(menu) {
+  const n = Number(menu?.maxQty);
+  return Number.isInteger(n) && n >= 0 ? Math.min(n, MAX_QTY) : MAX_QTY;
+}
+
+/** จำนวนรวมของเมนูนี้ในตะกร้า (ทุกบรรทัด) — exceptLineKey = ไม่นับบรรทัดที่กำลังแก้ */
+export function menuQtyInCart(state, menuId, exceptLineKey = "") {
+  return (state?.lines || []).reduce(
+    (s, l) =>
+      String(l.menuId) === String(menuId) && l.lineKey !== exceptLineKey ? s + (l.qty || 0) : s,
+    0,
+  );
+}
+
+/** ยังเพิ่มเมนูนี้ได้อีกกี่ชิ้น (ไม่ติดลบ) */
+export function menuRoom(state, menu, exceptLineKey = "") {
+  if (!menu) return 0;
+  return Math.max(0, menuCap(menu) - menuQtyInCart(state, menu.id, exceptLineKey));
+}
+
+/** เมนูนี้กด "+" เพิ่มเลยได้ไหม (ไม่มีกลุ่มตัวเลือกที่บังคับ และยังไม่ถึงเพดาน) */
+export function canQuickAdd(menu, inCartQty = 0) {
   if (!menu) return false;
   if (menu.unavailableToday) return false;
+  if ((Number(inCartQty) || 0) >= menuCap(menu)) return false;
   return !(menu.optionGroups || []).some((g) => g.required);
 }

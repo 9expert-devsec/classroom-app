@@ -3,6 +3,7 @@
 import Toggle from "./Toggle";
 import { CategoryChips, MenuActions, MenuImage, PriceOrMissing, StatusLabel } from "./MenuBits";
 import { optionSummary } from "./menuUi";
+import TodayStockChip from "./stock/TodayStockChip";
 
 export default function MenuTable({
   menus,
@@ -11,6 +12,9 @@ export default function MenuTable({
   onEdit,
   onDelete,
   onToggleActive,
+  // MS-1: Map menuId -> แถว stock ของวันนี้ (null = ร้านไม่ใช่ร้านคูปอง ไม่มีคอลัมน์ "วันนี้")
+  todayStock = null,
+  onOpenStock,
 }) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-admin-border bg-white">
@@ -20,6 +24,7 @@ export default function MenuTable({
             <th className="px-3 py-2 font-medium">เมนู</th>
             <th className="px-3 py-2 font-medium">หมวดหมู่</th>
             <th className="px-3 py-2 text-right font-medium">ราคา</th>
+            {todayStock && <th className="px-3 py-2 font-medium">วันนี้</th>}
             <th className="px-3 py-2 font-medium">ตัวเลือก</th>
             <th className="px-3 py-2 text-center font-medium">ลำดับ</th>
             <th className="px-3 py-2 font-medium">สถานะ</th>
@@ -57,6 +62,15 @@ export default function MenuTable({
                 <td className="whitespace-nowrap px-3 py-2 text-right">
                   <PriceOrMissing price={m.price} />
                 </td>
+                {todayStock && (
+                  <td className="whitespace-nowrap px-3 py-2">
+                    <TodayStockChip
+                      row={todayStock.get(String(m._id))}
+                      onOpen={onOpenStock}
+                      empty={<span className="text-admin-textMuted">—</span>}
+                    />
+                  </td>
+                )}
                 <td className="whitespace-nowrap px-3 py-2 text-xs text-admin-textMuted">
                   {optionSummary(m)}
                 </td>

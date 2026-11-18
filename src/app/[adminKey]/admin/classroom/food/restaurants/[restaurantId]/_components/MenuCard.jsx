@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import Toggle from "./Toggle";
 import { CategoryChips, MenuActions, MenuImage, PriceOrMissing, StatusLabel } from "./MenuBits";
 import { optionSummary } from "./menuUi";
+import TodayStockChip from "./stock/TodayStockChip";
 
 export default function MenuCard({
   menu,
@@ -13,6 +14,9 @@ export default function MenuCard({
   onDelete,
   onToggleActive,
   highlight = false,
+  // MS-1: Map menuId -> แถว stock ของวันนี้ (null = ร้านไม่ใช่ร้านคูปอง)
+  todayStock = null,
+  onOpenStock,
 }) {
   const active = menu.isActive !== false;
   const ref = useRef(null);
@@ -56,11 +60,16 @@ export default function MenuCard({
           <div className="text-sm text-admin-text">
             <PriceOrMissing price={menu.price} />
           </div>
-          <CategoryChips
-            menu={menu}
-            categoryById={categoryById}
-            orderedCategoryIds={orderedCategoryIds}
-          />
+          <div className="flex flex-wrap items-center gap-1">
+            <CategoryChips
+              menu={menu}
+              categoryById={categoryById}
+              orderedCategoryIds={orderedCategoryIds}
+            />
+            {todayStock && (
+              <TodayStockChip row={todayStock.get(String(menu._id))} onOpen={onOpenStock} />
+            )}
+          </div>
           <div className="text-[11px] text-admin-textMuted">{optionSummary(menu)}</div>
         </div>
       </div>

@@ -20,7 +20,8 @@ function summaryText(groups, note) {
   return parts.join(" ");
 }
 
-export default function ItemSheet({ menu, lines, onEditLine, onAddMore, onClose }) {
+// MS-1: capped = ถึงเพดานจำนวนของเมนูแล้ว -> ปุ่ม "สั่งรายการนี้เพิ่ม" สีเทา (aria-disabled) แตะแล้ว onAddMore แจ้งเตือนเอง
+export default function ItemSheet({ menu, lines, capped = false, onEditLine, onAddMore, onClose }) {
   const titleRef = useRef(null);
   useEffect(() => {
     titleRef.current?.focus();
@@ -115,7 +116,10 @@ export default function ItemSheet({ menu, lines, onEditLine, onAddMore, onClose 
         type="button"
         data-testid="item-sheet-add"
         onClick={onAddMore}
-        className="mt-3 h-[52px] w-full shrink-0 rounded-[14px] bg-[color:var(--blue)] text-[16px] font-bold text-white shadow-sm transition hover:bg-[color:var(--blue-deep)] active:scale-[0.99]"
+        aria-disabled={capped || undefined}
+        className={`mt-3 h-[52px] w-full shrink-0 rounded-[14px] text-[16px] font-bold text-white shadow-sm transition active:scale-[0.99] ${
+          capped ? "bg-slate-300" : "bg-[color:var(--blue)] hover:bg-[color:var(--blue-deep)]"
+        }`}
       >
         สั่งรายการนี้เพิ่ม
       </button>

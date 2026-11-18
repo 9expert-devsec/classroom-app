@@ -1,7 +1,7 @@
 // src/app/admin/classroom/food/restaurants/[restaurantId]/page.jsx
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import { toast } from "sonner";
@@ -26,6 +26,8 @@ import OptionSetsTab from "./_components/option-sets/OptionSetsTab";
 import OptionSetFormModal from "./_components/option-sets/OptionSetFormModal";
 import OptionSetAttachModal from "./_components/option-sets/OptionSetAttachModal";
 import OptionSetDeleteDialog from "./_components/option-sets/OptionSetDeleteDialog";
+import StockTab from "./_components/stock/StockTab";
+import { fetchStock } from "./_components/stock/stockUi";
 
 function cx(...a) {
   return a.filter(Boolean).join(" ");
@@ -148,6 +150,24 @@ function RestaurantDetail({ params }) {
   const [osAttachId, setOsAttachId] = useState("");
   const [osDeleteId, setOsDeleteId] = useState("");
   const [highlightOptionSetId, setHighlightOptionSetId] = useState("");
+
+  // MS-1: จำนวนเมนูต่อวันของ "วันนี้" — นับบนแท็บ + ชิปบนแท็บเมนู (ร้านคูปองเท่านั้น)
+  const [todayStock, setTodayStock] = useState(null);
+  const showStock = !!restaurant?.couponEnabled;
+  // ?tab=stock ของร้านที่ไม่ใช่ร้านคูปอง -> แท็บเมนู (รอโหลดร้านก่อนตัดสิน)
+  const tab = listParams.tab === "stock" && restaurant && !showStock ? "menus" : listParams.tab;
+  const todayStockMap = useMemo(
+    () =>
+      showStock && todayStock
+        ? new Map((todayStock.rows || []).map((r) => [String(r.menuId), r]))
+        : null,
+    [showStock, todayStock],
+  );
+  const handleTodayStock = useCallback((payload) => setTodayStock(payload), []);
+  const openStockTab = useCallback(
+    () => setListParams({ tab: "stock", q: "", cat: "", status: "", sort: "" }),
+    [setListParams],
+  );
 
   // addon form
   const [editingAddonId, setEditingAddonId] = useState(null);
@@ -344,6 +364,21 @@ function RestaurantDetail({ params }) {
     fetchCategories();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantId]);
+
+  // MS-1: Stock วันนี้ (นับบนแท็บ + ชิป) — แท็บ Stock โหลดของตัวเองแล้วแจ้งกลับเมื่อเป็นวันนี้
+  useEffect(() => {
+    if (!showStock) {
+      setTodayStock(null);
+      return;
+    }
+    let alive = true;
+    fetchStock(restaurantId, "")
+      .then((payload) => alive && setTodayStock(payload))
+      .catch((err) => console.error(err));
+    return () => {
+      alive = false;
+    };
+  }, [restaurantId, showStock]);
 
   /* ---------------- derived ---------------- */
 
@@ -685,6 +720,7 @@ function RestaurantDetail({ params }) {
     addons: addonsList.length,
     drinks: drinksList.length,
     optionsets: optionSets.length,
+    stock: todayStock?.rows?.length ?? 0,
   };
   // live rows (with usage) so open modals see refreshed linked menus
   const optionSetById = (id) => optionSets.find((s) => String(s._id) === id) || null;
@@ -747,17 +783,17 @@ function RestaurantDetail({ params }) {
             menus={menus}
             onSaved={(item) => setRestaurant(item)}
           />
-          {listParams.tab === "sets" ? (
+          {tab === "sets" ? (
             <PrimaryButton onClick={openNewSet}>
               <Plus className="h-4 w-4" />
               เพิ่มชุดอาหาร
             </PrimaryButton>
-          ) : listParams.tab === "optionsets" ? (
+          ) : tab === "optionsets" ? (
             <PrimaryButton onClick={() => setOsForm({ setId: "" })}>
               <Plus className="h-4 w-4" />
               สร้างชุดตัวเลือก
             </PrimaryButton>
-          ) : (
+          ) : tab === "stock" ? null : (
             <PrimaryButton onClick={openNewMenu}>
               <Plus className="h-4 w-4" />
               เพิ่มเมนู
@@ -768,14 +804,28 @@ function RestaurantDetail({ params }) {
 
       <div className="shrink-0 space-y-4 rounded-2xl bg-admin-surface p-4 shadow-sm">
         <RestaurantTabs
-          tab={listParams.tab}
+          tab={tab}
           counts={tabCounts}
+          showStock={showStock}
           onChange={(tab) =>
             setListParams({ tab: tab === "menus" ? "" : tab, q: "", cat: "", status: "", sort: "" })
           }
         />
 
-        {listParams.tab === "menus" && (
+        {tab === "stock" &&
+          (showStock ? (
+            <StockTab
+              restaurantId={restaurantId}
+              restaurantName={restaurant?.name || ""}
+              menus={menus}
+              categories={categories}
+              onTodayChanged={handleTodayStock}
+            />
+          ) : (
+            <p className="py-10 text-center text-sm text-admin-textMuted">กำลังโหลด...</p>
+          ))}
+
+        {tab === "menus" && (
           <MenuTab
             menus={menus}
             categories={categories}
@@ -788,9 +838,11 @@ function RestaurantDetail({ params }) {
             onToggleActive={handleToggleMenuActive}
             highlightId={highlightMenuId}
             onManageCategories={() => setCategoryManagerOpen(true)}
+            todayStock={todayStockMap}
+            onOpenStock={openStockTab}
           />
         )}
-        {listParams.tab === "sets" && (
+        {tab === "sets" && (
           <SetsTab
             sets={sets}
             menus={menus}
@@ -804,7 +856,7 @@ function RestaurantDetail({ params }) {
             onDelete={(s) => setDeletingSet(s)}
           />
         )}
-        {listParams.tab === "addons" && (
+        {tab === "addons" && (
           <LibraryTab
             label="Add-on"
             description="สร้าง Add-on (พร้อมรูป) แล้วนำไปผูกกับเมนู"
@@ -817,7 +869,7 @@ function RestaurantDetail({ params }) {
             onDelete={handleDeleteAddon}
           />
         )}
-        {listParams.tab === "drinks" && (
+        {tab === "drinks" && (
           <LibraryTab
             label="Drink"
             description="สร้าง Drink (พร้อมรูป) แล้วนำไปผูกกับเมนู"
@@ -830,7 +882,7 @@ function RestaurantDetail({ params }) {
             onDelete={handleDeleteDrink}
           />
         )}
-        {listParams.tab === "optionsets" && (
+        {tab === "optionsets" && (
           <OptionSetsTab
             optionSets={optionSets}
             loading={loadingOptionSets}

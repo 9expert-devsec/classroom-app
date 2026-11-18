@@ -1,6 +1,6 @@
 "use client";
 
-import { CupSoda, LayoutGrid, ListChecks, PackagePlus, UtensilsCrossed } from "lucide-react";
+import { Boxes, CupSoda, LayoutGrid, ListChecks, PackagePlus, UtensilsCrossed } from "lucide-react";
 
 const TAB_DEFS = [
   { key: "menus", label: "เมนูอาหาร", icon: UtensilsCrossed },
@@ -9,13 +9,16 @@ const TAB_DEFS = [
   { key: "drinks", label: "Drink", icon: CupSoda },
   // OS-2: FoodOptionSet
   { key: "optionsets", label: "ชุดตัวเลือก", icon: ListChecks },
+  // MS-1: จำนวนเมนูต่อวัน — เฉพาะร้านที่เปิดคูปอง (showStock)
+  { key: "stock", label: "Stock วันนี้", icon: Boxes },
 ];
 
-export default function RestaurantTabs({ tab, counts, onChange }) {
+export default function RestaurantTabs({ tab, counts, onChange, showStock = false }) {
+  const defs = showStock ? TAB_DEFS : TAB_DEFS.filter((d) => d.key !== "stock");
   return (
     <div className="-mx-1 overflow-x-auto px-1">
       <div role="tablist" className="flex min-w-max gap-1 border-b border-admin-border">
-        {TAB_DEFS.map(({ key, label, icon: Icon }) => {
+        {defs.map(({ key, label, icon: Icon }) => {
           const active = tab === key;
           return (
             <button

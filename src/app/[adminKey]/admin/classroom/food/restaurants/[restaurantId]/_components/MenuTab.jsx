@@ -22,6 +22,9 @@ export default function MenuTab({
   onToggleActive,
   onManageCategories,
   highlightId = "",
+  // MS-1: ชิป/คอลัมน์ "วันนี้" (อ่านอย่างเดียว) — null = ร้านไม่ใช่ร้านคูปอง
+  todayStock = null,
+  onOpenStock,
 }) {
   const [searchResetKey, setSearchResetKey] = useState(0);
 
@@ -82,6 +85,8 @@ export default function MenuTab({
     onEdit,
     onDelete,
     onToggleActive,
+    todayStock,
+    onOpenStock,
   };
 
   return (

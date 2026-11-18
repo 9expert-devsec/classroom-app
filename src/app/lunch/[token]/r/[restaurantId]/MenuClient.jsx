@@ -12,7 +12,11 @@ import {
   cartTotals,
   switchRestaurant,
   enterRestaurant,
+  menuCap,
+  menuRoom,
+  MENU_CAP_MESSAGE,
 } from "@/lib/lunchCart.client";
+import { useCapToast } from "../../_components/CapToast";
 import { saveMenuScroll, takeMenuScroll, clearMenuScroll } from "@/lib/lunchScroll.client";
 import { LogoTile, StickyBottom } from "../../_components/Shell";
 import { CartConflictBanner } from "../../_components/CartConflictBanner";
@@ -33,6 +37,8 @@ import ClearCartSheet, { cartSignature } from "../../_components/ClearCartSheet"
 function MenuRow({ m, qty, locked, onInc, onOpenSheet, onOpen }) {
   const out = m.unavailableToday;
   const inCart = qty > 0;
+  // MS-1: ถึงเพดานจำนวนของเมนู -> "+" สีเทาแต่ยังแตะได้ (onInc แจ้งเตือนเอง)
+  const capped = qty >= menuCap(m);
 
   return (
     <div
@@ -90,8 +96,11 @@ function MenuRow({ m, qty, locked, onInc, onOpenSheet, onOpen }) {
           disabled={out || locked}
           onClick={() => !out && !locked && onInc(m)}
           aria-label={`เพิ่ม ${m.name}`}
+          aria-disabled={(capped && !out && !locked) || undefined}
           data-testid="add-button"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[color:var(--blue)] text-white shadow-sm transition hover:bg-[color:var(--blue-deep)] active:scale-90 disabled:cursor-not-allowed disabled:bg-slate-300"
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white shadow-sm transition active:scale-90 disabled:cursor-not-allowed disabled:bg-slate-300 ${
+            capped ? "bg-slate-300" : "bg-[color:var(--blue)] hover:bg-[color:var(--blue-deep)]"
+          }`}
         >
           <Plus className="h-5 w-5" />
         </button>
@@ -370,8 +379,17 @@ export default function MenuClient({
     router.push(`/lunch/${token}/summary`);
   }
 
+  // MS-1: ถึงเพดานจำนวนของเมนูแล้ว -> แจ้งสั้น ๆ ไม่เพิ่ม (ไม่บอกจำนวนที่เหลือ)
+  const [showCapToast, capToast] = useCapToast();
+  function atCap(m) {
+    if (menuRoom(cart, m) > 0) return false;
+    showCapToast(MENU_CAP_MESSAGE);
+    return true;
+  }
+
   // "+": เมนูที่มีกลุ่มตัวเลือก -> หน้ารายละเอียด (สร้างบรรทัดใหม่) / ไม่มี -> เพิ่ม 1 เลย
   function inc(m) {
+    if (atCap(m)) return;
     if ((m.optionGroups || []).length > 0) {
       goDetail(m);
       return;
@@ -404,6 +422,7 @@ export default function MenuClient({
 
   // "สั่งรายการนี้เพิ่ม": มีตัวเลือก -> หน้ารายละเอียดสร้างบรรทัดใหม่ / ไม่มี -> เพิ่ม 1 (ชีตเปิดค้าง)
   function addMore(m) {
+    if (atCap(m)) return;
     if ((m.optionGroups || []).length > 0) {
       setItemSheetId("");
       goDetail(m);
@@ -680,11 +699,14 @@ export default function MenuClient({
         <ItemSheet
           menu={itemSheetMenu}
           lines={itemSheetLines}
+          capped={menuRoom(cart, itemSheetMenu) <= 0}
           onEditLine={(line) => editLine(itemSheetMenu, line)}
           onAddMore={() => addMore(itemSheetMenu)}
           onClose={closeItemSheet}
         />
       ) : null}
+
+      {capToast}
     </>
   );
 }

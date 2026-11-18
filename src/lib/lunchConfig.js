@@ -19,6 +19,9 @@ export const SPECIAL_REOPEN_MINUTES = 10;
 // (ใช้เมื่อ Restaurant.couponStockLowThreshold ไม่ได้ตั้งไว้)
 export const LUNCH_STOCK_LOW_DEFAULT = 5;
 
+// จำนวนสูงสุดต่อบรรทัดที่ submit รับ — MS-1: ใช้เป็นเพดานของเมนูที่ไม่จำกัดจำนวนด้วย
+export const LUNCH_LINE_MAX_QTY = 20;
+
 // ชื่อเล่นบนคูปอง: อังกฤษล้วน ไม่เกิน 20 ตัวอักษร
 export const NICKNAME_MAX = 20;
 export const NICKNAME_REGEX = /^[A-Za-z][A-Za-z ]{0,19}$/;
