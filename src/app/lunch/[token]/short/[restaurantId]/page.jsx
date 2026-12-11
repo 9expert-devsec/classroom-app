@@ -53,7 +53,7 @@ export default async function ShortSummaryPage({ params, searchParams }) {
           deadlineLabel={deadlineLabel(session.window?.deadlineAt)}
           from={String(searchParams?.from || "")}
           confirmed={String(searchParams?.confirmed || "")}
-          // C1: หลังเส้นตาย -> แสดงประกาศ "หมดเวลาสั่งอาหารแล้ว" · เวลาปิดจริงจาก lunchTimes
+          // C1: หลังเส้นตาย -> แสดงประกาศ "หมดเวลาสั่งอาหารล่วงหน้าแล้ว" · เวลาปิดจริงจาก lunchTimes
           short={gate === LUNCH_GATE.SHORT}
           finalLabel={finalCloseLabel()}
         />
