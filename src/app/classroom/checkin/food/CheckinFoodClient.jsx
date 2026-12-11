@@ -3,7 +3,7 @@
 
 import { LUNCH_BUDGET_THB } from "@/lib/lunchConfig";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { isValidElement, useEffect, useMemo, useRef, useState } from "react";
 import StepHeader from "../StepHeader";
 import UserButton from "@/components/ui/UserButton";
 import { useRouter } from "next/navigation";
@@ -11,7 +11,7 @@ import Image from "next/image";
 
 import RestaurantCard from "./RestaurantCard";
 import MenuCard from "./MenuCard";
-import { Ban } from "lucide-react";
+import { Ban, Ticket } from "lucide-react";
 import { kioskFetch } from "@/lib/kioskFetch";
 import { isAutoNote } from "@/lib/foodNotes";
 import EditSavedScreen from "./EditSavedScreen";
@@ -126,8 +126,10 @@ function isImageSrc(x) {
 }
 
 function QuickChoiceCard({ title, subtitle, icon, active, onClick, className = "" }) {
-  const hasIcon = String(icon ?? "").trim().length > 0;
-  const showImg = hasIcon && isImageSrc(icon);
+  // icon: ไม่ส่ง = Ban · React element (เช่น lucide icon) · path รูป · ข้อความ/emoji
+  const isElement = isValidElement(icon);
+  const hasIcon = isElement || String(icon ?? "").trim().length > 0;
+  const showImg = hasIcon && !isElement && isImageSrc(icon);
 
   return (
     <button
@@ -145,6 +147,8 @@ function QuickChoiceCard({ title, subtitle, icon, active, onClick, className = "
         <div className="h-28 w-28 shrink-0 overflow-hidden rounded-2xl bg-front-bgSoft grid place-items-center">
           {!hasIcon ? (
             <Ban size={60} />
+          ) : isElement ? (
+            icon
           ) : showImg ? (
             <img
               src={icon}
@@ -741,7 +745,7 @@ export default function CheckinFoodClient({ searchParams = {} }) {
                   <QuickChoiceCard
                     title="Cash Coupon"
                     subtitle={`คูปองส่วนลด ${LUNCH_BUDGET_THB} บาท`}
-                    icon="/coupon.png"
+                    icon={<Ticket size={60} />}
                     active={choiceType === "coupon"}
                     onClick={chooseCoupon}
                   />
@@ -799,7 +803,7 @@ export default function CheckinFoodClient({ searchParams = {} }) {
                   <QuickChoiceCard
                     title="Cash Coupon"
                     subtitle={`คูปองส่วนลด ${LUNCH_BUDGET_THB} บาท`}
-                    icon="/coupon.png"
+                    icon={<Ticket size={60} />}
                     active={choiceType === "coupon"}
                     onClick={chooseCoupon}
                   />

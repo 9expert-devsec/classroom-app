@@ -28,21 +28,32 @@ export default function CountdownBanner({ secondsLeft, deadlineLabel }) {
 
   const mm = String(Math.floor(secs / 60)).padStart(2, "0");
   const ss = String(secs % 60).padStart(2, "0");
+  // 5 นาทีสุดท้าย -> แดง
+  const urgent = secs <= 300;
+  // ข้อความสำหรับโปรแกรมอ่านหน้าจอ: เปลี่ยนนาทีละครั้ง ไม่ใช่ทุกวินาที
+  const minutesLeft = Math.ceil(secs / 60);
 
   return (
     // ทึบ 100% (ไม่มี alpha/blur) และเป็นลูกตัวแรกของแถบบนที่ไม่เลื่อน -> ไม่มีอะไรโผล่ทะลุ/ลอดข้างหลัง
     <div
       data-testid="countdown-banner"
-      className="flex flex-none items-center gap-2 border-b border-[#f0dec4] bg-[#fbf1e4] px-4 py-2.5 text-[13px] text-[#7a4708]"
+      className={`flex flex-none items-center gap-3 px-4 py-3 text-white transition-colors ${
+        urgent ? "bg-[#c2453e]" : "bg-[#d98a13]"
+      }`}
     >
-      <Hourglass aria-hidden="true" className="h-4 w-4 shrink-0" />
-      <span>
-        ใกล้ปิดรับออเดอร์ · เหลือเวลา{" "}
-        <span className="font-bold tabular-nums">
-          {mm}:{ss}
-        </span>{" "}
-        นาที (ปิด {deadlineLabel} น.)
-      </span>
+      <Hourglass aria-hidden="true" className="h-5 w-5 shrink-0" />
+      {/* live region อยู่ที่กล่องข้อความ · ตัวเลขที่เดินทุกวินาทีซ่อนจากโปรแกรมอ่านหน้าจอ
+          (ไม่ให้ประกาศทุกวินาที) แล้วใช้ข้อความนาทีแบบ sr-only แทน */}
+      <div role="status" aria-live="polite" className="min-w-0 text-[15px] leading-snug">
+        <p className="font-semibold">ใกล้ปิดรับออเดอร์</p>
+        <p>
+          เหลือเวลา{" "}
+          <span aria-hidden="true" className="text-[20px] font-bold tabular-nums">
+            {mm}:{ss}
+          </span>
+          <span className="sr-only">ประมาณ {minutesLeft}</span> นาที · ปิด {deadlineLabel} น.
+        </p>
+      </div>
     </div>
   );
 }
