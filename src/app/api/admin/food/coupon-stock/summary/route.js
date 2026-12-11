@@ -52,10 +52,14 @@ export async function GET(req) {
     const lotById = new Map(lotDocs.map((l) => [String(l._id), l]));
     const cancelledLotIds = lotDocs.filter((l) => l.status === "cancelled").map((l) => l._id);
 
+    const pausedLotIds = lotDocs.filter((l) => l.status === "paused").map((l) => l._id);
+
     const isAvailable = { $eq: ["$status", "available"] };
     // ใบ available ของล็อตที่ถูกยกเลิกไม่นับเป็นของพร้อมใช้ (ปกติถูก void ไปแล้ว — กันไว้อีกชั้น)
     const inCancelledLot = { $in: ["$lotId", cancelledLotIds] };
-    const isLiveAvailable = { $and: [isAvailable, { $not: [inCancelledLot] }] };
+    // ล็อตปิดชั่วคราว: รหัสยังเป็น available แต่ assignCode ไม่หยิบ -> ไม่นับเป็นพร้อมใช้ (ตรงกับ countAvailable)
+    const inPausedLot = { $in: ["$lotId", pausedLotIds] };
+    const isLiveAvailable = { $and: [isAvailable, { $not: [inCancelledLot] }, { $not: [inPausedLot] }] };
     const isExpired = stockExpiredExpr(now);
     const isNotExpired = { $not: [isExpired] };
 
@@ -100,6 +104,12 @@ export async function GET(req) {
                       1,
                       0,
                     ],
+                  },
+                },
+                // ยังไม่หมดอายุ แต่อยู่ในล็อตที่ปิดชั่วคราว (ไม่รวมใน availableNotExpired)
+                pausedAvailable: {
+                  $sum: {
+                    $cond: [{ $and: [isAvailable, inPausedLot, isNotExpired] }, 1, 0],
                   },
                 },
                 expiringSoon: {
@@ -160,6 +170,7 @@ export async function GET(req) {
     const {
       availableNotExpired = 0,
       expiredStillAvailable = 0,
+      pausedAvailable = 0,
       expiringSoon = 0,
     } = facets?.expiry?.[0] || {};
 
@@ -258,6 +269,7 @@ export async function GET(req) {
       byStatus,
       availableNotExpired,
       expiredStillAvailable,
+      pausedAvailable,
       expiringSoon,
       isLow: availableNotExpired <= lowThreshold,
       fallbackECouponToday,

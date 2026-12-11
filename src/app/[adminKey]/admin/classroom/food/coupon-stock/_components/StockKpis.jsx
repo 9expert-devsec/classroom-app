@@ -49,9 +49,11 @@ export default function StockKpis({ summary }) {
         label="พร้อมใช้"
         value={s?.availableNotExpired}
         caption={
-          s?.restaurant?.stockFallbackToECoupon || s?.fallbackECouponToday > 0
+          (s?.restaurant?.stockFallbackToECoupon || s?.fallbackECouponToday > 0
             ? `ยังไม่หมดอายุ · e-coupon แทนกระดาษวันนี้ ${s?.fallbackECouponToday ?? 0} ใบ`
-            : "คูปองที่สามารถใช้งานได้ (ยังไม่หมดอายุ)"
+            : "คูปองที่สามารถใช้งานได้ (ยังไม่หมดอายุ)") +
+          // ล็อตปิดชั่วคราว: ไม่นับในพร้อมใช้ (ตรงกับที่ระบบจ่ายได้จริง) — บอกแยกไว้
+          (s?.pausedAvailable > 0 ? ` · ไม่รวมล็อตปิดชั่วคราว ${s.pausedAvailable} ใบ` : "")
         }
       />
       <KpiCard

@@ -25,11 +25,17 @@ const CouponStockLotSchema = new Schema(
     expiresYMD: { type: String, required: true },
     note: { type: String, default: "" },
 
+    // active    = ใช้งานปกติ
+    // paused    = ปิดชั่วคราว: รหัส available ของล็อตนี้ assignCode ไม่หยิบ / countAvailable ไม่นับ
+    //             (รหัสคงสถานะของตัวเอง ไม่มีอะไรถูก void) · เปิดใช้งาน = กลับเป็น active
+    // cancelled = ยกเลิกล็อต (void รหัสว่าง) · กู้คืนด้วย restore
     status: {
       type: String,
-      enum: ["active", "cancelled"],
+      enum: ["active", "paused", "cancelled"],
       default: "active",
     },
+    pausedAt: { type: Date, default: null },
+    pausedBy: { type: String, default: "" },
     cancelledAt: { type: Date, default: null },
     cancelledBy: { type: String, default: "" },
     cancelReason: { type: String, default: "" },
