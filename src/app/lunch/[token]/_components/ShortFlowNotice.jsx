@@ -13,7 +13,7 @@ export default function ShortFlowNotice({ finalLabel }) {
     >
       <p className="flex items-center gap-2 text-[17px] font-bold leading-tight text-[#c2453e]">
         <Clock aria-hidden="true" className="h-5 w-5 shrink-0" />
-        หมดเวลาสั่งอาหารแล้ว
+        หมดเวลาสั่งอาหารล่วงหน้าแล้ว
       </p>
       <p className="mt-1.5 text-[14px] leading-relaxed text-[color:var(--navy)]">
         ยังรับคูปองได้ถึง {finalLabel} น. · เลือกร้าน แล้วนำคูปองไปสั่งที่ร้านเอง

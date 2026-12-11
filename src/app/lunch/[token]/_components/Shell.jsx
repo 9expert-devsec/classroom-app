@@ -17,9 +17,16 @@ export const LOGO = "/signature_logo_9expert2026_01-ninebule.png";
 export const LOGO_W = 900;
 export const LOGO_H = 295;
 
+// กรอบนี้ต้องไม่เลื่อนเลย (แม้โดนสั่งจากโค้ด/focus):
+//   relative = เป็น containing block ของลูก position:absolute ที่หลุดมา -> ไม่ล้นออกไปขยายตัวเอกสาร
+//   overflow: clip = ตัดเหมือน hidden แต่ไม่เป็น scroll container (scrollTop ขยับไม่ได้)
+//   เบราว์เซอร์เก่าที่ไม่รู้จัก clip จะทิ้งค่า inline แล้วใช้ overflow-hidden จาก class แทน
 export function Shell({ children }) {
   return (
-    <div className="lunch-app-shell flex h-dvh flex-col overflow-hidden bg-[#f8fafd] text-[#0d1b2a]">
+    <div
+      className="lunch-app-shell relative flex h-dvh flex-col overflow-hidden bg-[#f8fafd] text-[#0d1b2a]"
+      style={{ overflow: "clip" }}
+    >
       <div
         className="mx-auto flex min-h-0 w-full max-w-[480px] flex-1 flex-col"
         style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}

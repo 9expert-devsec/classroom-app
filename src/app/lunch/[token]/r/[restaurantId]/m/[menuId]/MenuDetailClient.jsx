@@ -74,12 +74,15 @@ function GroupHeader({ group, id, flagged, countError }) {
   );
 }
 
+// relative: input sr-only (position:absolute) ต้องมี containing block อยู่ในแถวนี้
+//   ไม่งั้นมันอ้างอิงทั้งหน้า (ไม่เลื่อนตาม ShellScroll) -> แตะตัวเลือกแล้ว input ที่ถูก focus
+//   อยู่นอกจอ -> เบราว์เซอร์เลื่อนตัวเอกสาร (<html>) ทั้งกรอบแอปเลื่อนขึ้น / มีที่ว่างขาวใต้แถบล่าง
 function ChoiceRow({ group, choice, on, onToggle, disabled = false }) {
   const multi = group.selectType === "multi";
   return (
     <label
       className={[
-        "flex h-12 items-center gap-3 rounded-xl border px-3.5 text-[14px] transition",
+        "relative flex h-12 items-center gap-3 rounded-xl border px-3.5 text-[14px] transition",
         on ? "border-[#2486ff] bg-[#2486ff]/5" : "border-black/10 bg-white",
         disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
       ].join(" ")}
