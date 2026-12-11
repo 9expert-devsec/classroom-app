@@ -12,7 +12,7 @@
 // ห้ามอ่านมาก่อนแล้วค่อยเขียน เพราะสองคนกดพร้อมกันจะได้ใบเดียวกัน
 
 import CouponStockCode from "@/models/CouponStockCode";
-import { returnCodeToStock } from "@/lib/couponStockLots.server";
+import { returnCodeToStock, pausedLotIds } from "@/lib/couponStockLots.server";
 import { stockNotExpiredFilter } from "@/lib/couponStockCode";
 import { lunchNow } from "@/lib/lunchClock.server";
 
@@ -38,18 +38,23 @@ export class CouponStockError extends Error {
 /* ---------------- read ---------------- */
 
 // เงื่อนไขเดียวของ "ใบที่หยิบได้" — countAvailable กับ assignCode ต้องตรงกันเสมอ
-function pickableFilter(restaurantId, dayYMD) {
+//   available + ยังไม่หมดอายุถึงวันนั้น + ไม่อยู่ในล็อตที่ "ปิดชั่วคราว" (pausedLotIds)
+//   รหัสที่ไม่มี lotId ไม่ถือว่าปิด ($nin ผ่าน null)
+// session: อ่านรายการล็อตที่ปิดด้วย snapshot เดียวกับ transaction ของ assignCode
+async function pickableFilter(restaurantId, dayYMD, { session = null } = {}) {
+  const paused = await pausedLotIds(restaurantId, { session });
   return {
     restaurant: restaurantId,
     status: "available",
     ...stockNotExpiredFilter(lunchNow(), dayYMD),
+    ...(paused.length ? { lotId: { $nin: paused } } : {}),
   };
 }
 
-/** จำนวนคูปองที่ยังใช้ได้จริงของร้านนั้น ณ วันนั้น (ยังไม่หมดอายุ) */
+/** จำนวนคูปองที่ยังใช้ได้จริงของร้านนั้น ณ วันนั้น (ยังไม่หมดอายุ · ไม่นับล็อตที่ปิดชั่วคราว) */
 export async function countAvailable(restaurantId, dayYMD) {
   if (!restaurantId) return 0;
-  return CouponStockCode.countDocuments(pickableFilter(restaurantId, dayYMD));
+  return CouponStockCode.countDocuments(await pickableFilter(restaurantId, dayYMD));
 }
 
 /* ---------------- lifecycle ---------------- */
@@ -70,7 +75,7 @@ export async function assignCode({ restaurantId, dayYMD, orderId, session }) {
   if (session) opts.session = session;
 
   return CouponStockCode.findOneAndUpdate(
-    pickableFilter(restaurantId, dayYMD),
+    await pickableFilter(restaurantId, dayYMD, { session }),
     {
       $set: {
         status: "assigned",

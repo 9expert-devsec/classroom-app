@@ -12,6 +12,7 @@ import ImportDrawer from "./_components/ImportDrawer";
 import LotEditDrawer from "./_components/LotEditDrawer";
 import LotRemoveDialog from "./_components/LotRemoveDialog";
 import LotRestoreDialog from "./_components/LotRestoreDialog";
+import LotPauseDialog from "./_components/LotPauseDialog";
 import LotStaleDialog from "./_components/LotStaleDialog";
 import { lotKey, safeJson } from "./_components/stockUi";
 import { bangkokTodayYMD } from "@/lib/classDates";
@@ -131,7 +132,8 @@ function CouponStockPageInner() {
   }
 
   /* ---------- R5-3: lot actions (card menu) ---------- */
-  // { kind: "edit" | "remove" | "restore", lot } — lot = การ์ดจาก summary (มี lotId)
+  // { kind: "edit" | "remove" | "restore" | "pause" | "stale", lot } — lot = การ์ดจาก summary (มี lotId)
+  //   pause = ปิดชั่วคราว หรือ เปิดใช้งาน (ตัดสินจาก lot.lotStatus)
   const [lotAction, setLotAction] = useState(null);
   const closeLotAction = () => setLotAction(null);
 
@@ -237,6 +239,10 @@ function CouponStockPageInner() {
           onClose={closeLotAction}
           onDone={handleLotRestored}
         />
+      )}
+
+      {lotAction?.kind === "pause" && (
+        <LotPauseDialog lot={lotAction.lot} onClose={closeLotAction} onDone={handleLotRestored} />
       )}
 
       {restaurants && restaurants.length === 0 && (

@@ -291,7 +291,11 @@ export default function CouponTable({
                     return (
                       <option key={key} value={key}>
                         {lotLabel(b.importBatch)} · {b.expiresYMD || "—"}
-                        {b.lotStatus === "cancelled" ? " (ยกเลิกแล้ว)" : ""}
+                        {b.lotStatus === "cancelled"
+                          ? " (ยกเลิกแล้ว)"
+                          : b.lotStatus === "paused"
+                            ? " (ปิดชั่วคราว)"
+                            : ""}
                       </option>
                     );
                   })}

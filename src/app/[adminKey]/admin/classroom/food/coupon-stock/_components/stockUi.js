@@ -58,6 +58,11 @@ export function isLotCancelled(b) {
   return b?.lotStatus === "cancelled";
 }
 
+/** ล็อตปิดชั่วคราว — รหัสว่างยังอยู่ แต่ไม่ถูกหยิบให้ออเดอร์ใหม่จนกว่าจะเปิดใช้งาน */
+export function isLotPaused(b) {
+  return b?.lotStatus === "paused";
+}
+
 /**
  * R5-3c: ล็อตที่ยังไม่ถูกยกเลิก และยังมีรหัสที่ยังไม่จบ (พร้อมใช้ / รอส่งมอบ / ไม่มารับ / หมดอายุ / รอคืน) อย่างน้อย 1 ใบ
  * ใช้ตัดสินป้ายและสีบนการ์ดเท่านั้น — มุมมองของล็อตใช้ b.view จาก classifyLotView (couponStockCode.js)

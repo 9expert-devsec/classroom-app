@@ -74,6 +74,8 @@ export const STOCK_LOT_VIEWS = ["active", "expired", "closed"];
  */
 export function classifyLotView(lot, counts = lot) {
   if (lot?.lotStatus === "cancelled") return "closed";
+  // ปิดชั่วคราว = แอดมินยังต้องตัดสินใจ (เปิดใช้งาน / ยกเลิก) -> อยู่ ใช้งานอยู่ เสมอ
+  if (lot?.lotStatus === "paused") return "active";
   const live = (counts?.available || 0) + (counts?.assigned || 0) + (counts?.awaitingReturn || 0);
   if (live > 0) return "active";
   return (counts?.expired || 0) > 0 ? "expired" : "closed";

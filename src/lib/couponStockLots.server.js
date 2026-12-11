@@ -156,6 +156,7 @@ export const LOT_CANCELLED_REASON = "LOT_CANCELLED";
  * จุดเดียวที่รหัสกลับเข้าคลัง (releaseCode: assigned, confirmReturn: awaiting_return)
  *   ล็อตถูกยกเลิก  -> void (LOT_CANCELLED)
  *   ล็อตปกติ       -> available + ดึง expiresYMD / importBatch จากล็อต
+ *                    (รวมล็อตที่ปิดชั่วคราว: เป็น available ตามปกติ แต่ pickableFilter ไม่หยิบจนกว่าจะเปิดใช้งาน)
  *                    (กระดาษที่อยู่นอกคลังตอนแก้ล็อต ได้ค่าล่าสุดตอนกลับเข้ามา)
  *   ไม่มี lotId     -> available แบบเดิม (ไม่ควรมีหลัง backfill) + warning
  *
@@ -211,6 +212,75 @@ export async function returnCodeToStock(codeId, { fromStatus, set = {}, session 
     { $set: { ...set, ...back, handedOutAt: null } },
     { new: true, session },
   ).lean();
+}
+
+/* ---------------- pause / resume ---------------- */
+
+/**
+ * _id ของล็อตที่ "ปิดชั่วคราว" ของร้านนี้ — ตัวเดียวที่ pickableFilter (assignCode + countAvailable) ใช้
+ * รหัสที่ไม่มี lotId (ข้อมูลเก่า) ไม่ถือว่าปิด ($nin ของ [] / null ผ่านเสมอ)
+ */
+export async function pausedLotIds(restaurantId, { session = null } = {}) {
+  if (!restaurantId) return [];
+  const lots = await CouponStockLot.find({ restaurant: restaurantId, status: "paused" })
+    .select("_id")
+    .session(session)
+    .lean();
+  return lots.map((l) => l._id);
+}
+
+/**
+ * ปิดชั่วคราว (active -> paused) / เปิดใช้งาน (paused -> active)
+ * ไม่แตะรหัสเลย — แค่สถานะล็อต (conditional update: สถานะเดิมต้องตรง)
+ * ล็อตที่ยกเลิกแล้วทำไม่ได้ (ทางกลับคือ restore) · ไม่มีการลบ แม้ล็อตไม่เคยใช้
+ * คืน { lot, before, after, available, availableNotExpired }
+ *   available           = รหัส available ทั้งหมดในล็อตตอนนี้ (ถูกระงับ / ปล่อยคืน)
+ *   availableNotExpired = ส่วนที่ยังไม่หมดอายุ (ที่ออเดอร์ใหม่จะได้จริง)
+ */
+export async function setLotPaused({ lotId, paused, by = "" }) {
+  if (!lotId || !mongoose.isValidObjectId(lotId)) throw new LotWriteError(400, "bad_request", "lotId ไม่ถูกต้อง");
+  const from = paused ? "active" : "paused";
+  const to = paused ? "paused" : "active";
+
+  return inTransaction(async (session) => {
+    const lot = await CouponStockLot.findById(lotId).session(session).lean();
+    if (!lot) throw new LotWriteError(404, "not_found", "ไม่พบล็อต");
+    if (lot.status === "cancelled") {
+      throw new LotWriteError(409, "lot_cancelled", "ล็อตนี้ถูกยกเลิกแล้ว — กู้คืนล็อตก่อน");
+    }
+    if (lot.status !== from) {
+      throw new LotWriteError(
+        409,
+        paused ? "already_paused" : "not_paused",
+        paused ? "ล็อตนี้ปิดชั่วคราวอยู่แล้ว" : "ล็อตนี้ไม่ได้ปิดชั่วคราว",
+      );
+    }
+
+    const set = paused
+      ? { status: to, pausedAt: new Date(), pausedBy: String(by || "") }
+      : { status: to, pausedAt: null, pausedBy: "" };
+    const res = await CouponStockLot.updateOne({ _id: lot._id, status: from }, { $set: set }, { session });
+    if (res.modifiedCount !== 1) {
+      throw new LotWriteError(409, "lot_changed", "สถานะล็อตเปลี่ยนไประหว่างบันทึก กรุณาลองใหม่");
+    }
+
+    const [available, availableNotExpired] = await Promise.all([
+      CouponStockCode.countDocuments({ lotId: lot._id, status: "available" }).session(session),
+      CouponStockCode.countDocuments({
+        lotId: lot._id,
+        status: "available",
+        expiresYMD: { $gte: toBkkYMD(new Date()) },
+      }).session(session),
+    ]);
+
+    return {
+      lot: { _id: idStr(lot._id), restaurant: idStr(lot.restaurant), name: lot.name || "", expiresYMD: lot.expiresYMD },
+      before: { status: lot.status, pausedAt: lot.pausedAt || null, pausedBy: lot.pausedBy || "" },
+      after: { status: to, pausedAt: set.pausedAt, pausedBy: set.pausedBy },
+      available,
+      availableNotExpired,
+    };
+  });
 }
 
 /* ---------------- ever used ---------------- */
@@ -552,6 +622,9 @@ export async function deleteOrCancelLot({ lotId, impactHash, reason = "", by = "
       {
         $set: {
           status: "cancelled",
+          // ยกเลิกจากสถานะปิดชั่วคราวได้ (กติกาเดียวกับ active) — ล้างค่าการปิดชั่วคราวทิ้ง
+          pausedAt: null,
+          pausedBy: "",
           cancelledAt: now,
           cancelledBy: String(by || ""),
           cancelReason: String(reason || "").trim(),

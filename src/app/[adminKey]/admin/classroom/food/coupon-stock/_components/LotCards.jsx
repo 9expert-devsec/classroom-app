@@ -13,6 +13,7 @@ import {
   expiryStatus,
   isLotActive,
   isLotCancelled,
+  isLotPaused,
   loadLotView,
   LOT_AREA_MIN_H,
   LOT_VIEW_LABELS,
@@ -47,6 +48,7 @@ function breakableName(name) {
 // R5-3g: ยกเลิกแล้ว / ใช้หมดแล้ว แทนป้ายวันหมดอายุ · นอกนั้นใช้ expiryStatus (ล็อตไม่มีชื่อก็เหมือนล็อตอื่น)
 function lotPill(b, exp) {
   if (isLotCancelled(b)) return { text: "ยกเลิกแล้ว", cls: "bg-slate-200 text-slate-600" };
+  if (isLotPaused(b)) return { text: "ปิดชั่วคราว", cls: "bg-slate-200 text-slate-700" };
   // R5-3c: ส่งมอบ / ยกเลิกรายใบหมดทุกใบ — ไม่เหลืออะไรให้ทำ
   if (!isLotActive(b)) return { text: "ใช้หมดแล้ว", cls: "bg-slate-100 text-slate-600" };
   if (!exp) return null;
@@ -58,9 +60,11 @@ function staleCount(b) {
   return b?.buckets?.staleAssigned || 0;
 }
 
-// R5-3: เมนู ⋯ ของการ์ดล็อต — ล็อตปกติ: แก้ไข / ลบ-ยกเลิก · ล็อตที่ยกเลิกแล้ว: กู้คืน
+// R5-3: เมนู ⋯ ของการ์ดล็อต — ล็อตปกติ: แก้ไข / ปิดชั่วคราว / ลบ-ยกเลิก
+//        ล็อตปิดชั่วคราว: แก้ไข / เปิดใช้งาน / ลบ-ยกเลิก · ล็อตที่ยกเลิกแล้ว: กู้คืน
 function LotMenu({ b, onAction }) {
   const cancelled = isLotCancelled(b);
+  const paused = isLotPaused(b);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -82,6 +86,9 @@ function LotMenu({ b, onAction }) {
         ) : (
           <>
             <DropdownMenuItem onSelect={() => onAction("edit", b)}>แก้ไขล็อต</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onAction("pause", b)}>
+              {paused ? "เปิดใช้งาน" : "ปิดชั่วคราว"}
+            </DropdownMenuItem>
             <DropdownMenuItem
               className="text-red-600 focus:text-red-600"
               onSelect={() => onAction("remove", b)}
@@ -155,6 +162,7 @@ function LotCard({ b, today, active, highlight, onClick, onAction, onShowAwaitin
   const canShowAwaiting = c.awaitingReturn > 0 && !!onShowAwaiting;
   const needsAction = c.notCollected > 0 || c.awaitingReturn > 0;
   const cancelled = isLotCancelled(b);
+  const paused = isLotPaused(b);
   const exp = expiryStatus(today, b.expiresYMD);
   const pill = lotPill(b, exp);
   // R5-3g: บรรทัดวันที่ใช้สีเดียวกับป้ายวันหมดอายุ — ล็อตที่ยกเลิก / ใช้หมดแล้วไม่ต้องเตือน
@@ -214,9 +222,12 @@ function LotCard({ b, today, active, highlight, onClick, onAction, onShowAwaitin
 
           {/* R5-3i: 3 ช่องนี้ไม่ซ้อนกัน — ไม่มารับ / รอคืน อยู่ในบรรทัด "ต้องจัดการ" ด้านล่าง */}
           <div className="mt-3 grid grid-cols-3 divide-x divide-admin-border text-center">
-            <div>
-              <div className="text-[11px] text-admin-textMuted">พร้อมใช้</div>
-              <div className={`text-base font-semibold ${cancelled ? "text-admin-textMuted" : "text-green-600"}`}>
+            {/* ปิดชั่วคราว: รหัสว่างยังอยู่ แต่ไม่ถูกจ่าย -> ป้าย "ระงับไว้" สีเทา ไม่ใช่ "พร้อมใช้" สีเขียว */}
+            <div title={paused ? "ล็อตปิดชั่วคราว — รหัสที่ยังไม่ใช้จะไม่ถูกจ่ายจนกว่าจะเปิดใช้งาน" : undefined}>
+              <div className="text-[11px] text-admin-textMuted">{paused ? "ระงับไว้" : "พร้อมใช้"}</div>
+              <div
+                className={`text-base font-semibold ${cancelled || paused ? "text-admin-textMuted" : "text-green-600"}`}
+              >
                 {c.available}
               </div>
             </div>
