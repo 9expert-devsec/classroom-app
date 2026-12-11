@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 
 import dbConnect from "@/lib/mongoose";
 import { loadLunchGate, LUNCH_GATE, deadlineLabel } from "@/lib/lunchGuards.server";
+import { finalCloseLabel } from "@/lib/lunchConfig";
 
 import { Shell } from "../../_components/Shell";
 import GateNotice from "../../_components/GateNotice";
@@ -52,6 +53,9 @@ export default async function ShortSummaryPage({ params, searchParams }) {
           deadlineLabel={deadlineLabel(session.window?.deadlineAt)}
           from={String(searchParams?.from || "")}
           confirmed={String(searchParams?.confirmed || "")}
+          // C1: หลังเส้นตาย -> แสดงประกาศ "หมดเวลาสั่งอาหารแล้ว" · เวลาปิดจริงจาก lunchTimes
+          short={gate === LUNCH_GATE.SHORT}
+          finalLabel={finalCloseLabel()}
         />
       </FlowGuard>
     </Shell>

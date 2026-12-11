@@ -21,6 +21,7 @@ import {
 import { LogoTile, StickyBottom } from "../../_components/Shell";
 import ShellScroll from "../../_components/ShellScroll";
 import CountdownBanner from "../../_components/CountdownBanner";
+import ShortFlowNotice from "../../_components/ShortFlowNotice";
 import { ShopTypeChip } from "../../_components/ShopChips";
 import { postAtShop, cartSignature } from "../../_components/ClearCartSheet";
 
@@ -34,6 +35,9 @@ export default function ShortSummaryClient({
   deadlineLabel,
   from = "",
   confirmed = "",
+  // C1: หลังเส้นตาย (gate SHORT) — ไม่แสดงตอนมาจากหน้าเมนูก่อนเส้นตาย
+  short = false,
+  finalLabel = "",
 }) {
   const router = useRouter();
   const backHref = from === "menu" ? `/lunch/${token}/r/${restaurant.id}` : `/lunch/${token}`;
@@ -134,6 +138,8 @@ export default function ShortSummaryClient({
 
       <ShellScroll data-testid="short-summary">
         <div className="flex flex-col gap-3 px-4 py-4 pb-6">
+          {short ? <ShortFlowNotice finalLabel={finalLabel} /> : null}
+
           <h1 className="text-[19px] font-bold text-[color:var(--navy)]">สรุปรายการ</h1>
 
           <div className="rounded-2xl border border-black/[.08] bg-white p-4">

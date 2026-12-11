@@ -17,6 +17,7 @@ import { clearMenuScrolls } from "@/lib/lunchScroll.client";
 import { LogoTile } from "./_components/Shell";
 import ShellScroll from "./_components/ShellScroll";
 import CountdownBanner from "./_components/CountdownBanner";
+import ShortFlowNotice from "./_components/ShortFlowNotice";
 import { SwitchConfirmSheet } from "./_components/ChangeShopSheet";
 import ClearCartSheet, { cartSignature } from "./_components/ClearCartSheet";
 import { ShopTypeChip, BlockedChip, shopBlockedText } from "./_components/ShopChips";
@@ -191,14 +192,7 @@ function ShopStep({ session, headerLine, nickname, notice, short, finalLabel, on
           </button>
         </div>
 
-        {short ? (
-          <p
-            data-testid="short-flow-note"
-            className="rounded-xl bg-[color:var(--blue-tint)] px-3.5 py-2.5 text-[13px] font-medium text-[color:var(--blue-deep)]"
-          >
-            สั่งแบบย่อได้ถึง {finalLabel} น. · รับคูปองแล้วสั่งที่ร้านเอง
-          </p>
-        ) : null}
+        {short ? <ShortFlowNotice finalLabel={finalLabel} /> : null}
 
         {notice ? (
           <p
