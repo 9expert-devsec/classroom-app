@@ -4,13 +4,13 @@
 
 export const LUNCH_BUDGET_THB = 180;
 
-// สั่งแบบเต็ม (มีเมนู): นับถอยหลังตั้งแต่ 11:00 แล้วปิดจริง 11:15 (เวลาไทย)
-export const ORDER_SOFT_CLOSE_HHMM = "14:15";
-export const ORDER_HARD_CLOSE_HHMM = "14:30";
+// สั่งแบบเต็ม (มีเมนู): นับถอยหลังตั้งแต่ 10:45 แล้วปิดจริง 11:00 (เวลาไทย)
+export const ORDER_SOFT_CLOSE_HHMM = "10:45";
+export const ORDER_HARD_CLOSE_HHMM = "11:00";
 
 // C1: หลังเส้นตายยังสั่งแบบย่อ (at_shop) ได้ถึง 15:00 — 15:00 ปิดทุกสถานะ
 //     ยังไม่ได้สั่งเมื่อถึง 15:00 = ตัดสิทธิ์ (forfeited)
-export const FINAL_CLOSE_HHMM = "15:30";
+export const FINAL_CLOSE_HHMM = "15:00";
 
 // Counter ยกเลิก + ออก QR ใหม่ให้คนที่สั่งไปแล้ว: ได้อีก 10 นาที (ไม่เกิน 15:00)
 export const SPECIAL_REOPEN_MINUTES = 10;
