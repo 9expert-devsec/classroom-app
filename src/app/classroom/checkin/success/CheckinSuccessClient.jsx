@@ -53,17 +53,20 @@ export default function CheckinSuccessPage({ searchParams = {} }) {
     <div className="flex h-full min-h-0 flex-col">
       <StepHeader currentStep={4} />
 
-      <KioskScroll className="px-6 py-10 flex flex-col items-center text-center gap-6">
-        <div className="p-6">
-          <AnimatedCheck size={140} className="mx-auto" />
+      {/* แท็บเล็ตแนวตั้ง: ไอคอนเดิม ระยะห่างแน่นขึ้น ปุ่มเดียว "เสร็จสิ้น" ทุกแบบ (คูปอง / Set / ไม่รับอาหาร) */}
+      <KioskScroll className="px-6 py-6 flex flex-col items-center text-center gap-4">
+        {/* ขนาดตายตัว + shrink-0: SVG เป็นลูก flex ตรง ๆ ของพื้นที่เลื่อน — ถ้าไม่ล็อก จอเตี้ยจะบีบสูงเหลือ ~0 (เห็นเป็นจุดเล็ก)
+            140px ปกติ · จอสูงไม่ถึง 900px ลดเป็น 96px คงที่ */}
+        <div className="h-[140px] w-[140px] shrink-0 [@media(max-height:899px)]:h-24 [@media(max-height:899px)]:w-24">
+          <AnimatedCheck size={140} className="h-full w-full" />
         </div>
 
-        <div>
+        <div className="w-full flex flex-col items-center">
           <h2 className="sm:text-2xl lg:text-xl font-semibold text-front-text">
             เช็คอินสำเร็จ
           </h2>
 
-          <p className="mt-2 sm:text-lg lg:text-base text-front-textMuted">
+          <p className="mt-1 sm:text-lg lg:text-base text-front-textMuted">
             {message}
           </p>
 
@@ -72,19 +75,19 @@ export default function CheckinSuccessPage({ searchParams = {} }) {
             studentId={sid}
             classId={cid}
             onReady={() => setHasLunchStep(true)}
-            onDone={handleBack}
           />
 
           {!hasLunchStep && (
-            <p className="mt-6 sm:text-base lg:text-sm text-front-textMuted">
+            <p className="mt-3 sm:text-base lg:text-sm text-front-textMuted">
               ระบบจะพากลับไปหน้าเช็คอินอัตโนมัติใน {countdown} วินาที...
             </p>
           )}
         </div>
 
-        <div className="mt-4 w-full max-w-sm">
-          <UserButton className="w-full" onClick={handleBack}>
-            กลับไปหน้าเช็คอิน
+        <div className="w-full max-w-sm">
+          {/* UserButton ต่อ className โดยไม่เว้นวรรค -> ใส่ช่องว่างนำหน้าเอง */}
+          <UserButton className=" w-full" onClick={handleBack}>
+            เสร็จสิ้น
           </UserButton>
         </div>
       </KioskScroll>
