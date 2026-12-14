@@ -5,8 +5,9 @@
 //   - R5-5a: บล็อกคลาสมีเฉพาะรายการสั่ง · สั่งที่ร้านเอง = ตารางเดียวท้ายร้าน (มีคอลัมน์คลาส)
 //   - R5-5b/c: สั่งที่ร้านเอง อยู่ในกล่องพื้นเทา หัวข้อตัวหนา (พิมพ์ขาวดำแยกออก)
 //   - R5-5e: บล็อกคลาส = หัวคลาส · "รายการสั่ง (n)" · ตาราง (ไม่มียอดย่อย) · ยอดรวมใช้คำ "สั่งล่วงหน้า"
-//   - ไม่มีราคา, ไม่มี coupon header / เส้นตัด, ไม่แสดงโค้ดคูปองกระดาษ (stock)
-//   - ร้าน e-coupon แสดงรหัส 9XP
+//   - ไม่มีราคา, ไม่มี coupon header / เส้นตัด
+//   - ตารางรายการสั่ง (ต่อคลาส): คอลัมน์สุดท้าย "รหัสคูปอง" = r.code ของออเดอร์ (กระดาษ stock หรือ e-coupon 9XP)
+//     · ตาราง "สั่งที่ร้านเอง" คงคอลัมน์ Code เดิม (เฉพาะแถว e-coupon)
 //   - นับเฉพาะ ordered / at_shop (cancelled / pending / forfeited ไม่อยู่ใน sheet)
 
 import { optionGroupsOf } from "@/lib/lunchOptionGroups";
@@ -267,6 +268,13 @@ export const CSS = `
   .ol-sub { font-size: 12px; line-height: 1.35; padding-left: 16px; }
   .ol-note b { font-weight: 700; }
   .code { white-space: nowrap; word-break: normal; }
+  /* รหัสคูปองในตารางรายการสั่ง: กว้างพอสำหรับรหัสจริงยาวสุด (12 ตัว) บรรทัดเดียว —
+     รหัสที่ยาวกว่านั้นตัดบรรทัดได้ (break-all) แทนการล้นคอลัมน์ ไม่ตัดทิ้ง
+     ch ของ <col> คิดจากฟอนต์ของ col เอง -> ตั้ง mono 12px เท่าเซลล์ ให้ 1ch = 1 ตัวอักษรรหัสทุก OS
+     12ch + padding 12px + เส้นขวา 1px + เผื่อ 3px */
+  .cpn, .cpn-col { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  .cpn { word-break: break-all; overflow-wrap: anywhere; }
+  .cpn-col { width: calc(12ch + 16px); }
   /* R5-5: 1 บล็อกต่อคลาส — ไม่ตัดหน้ากลางบล็อก (ถ้าบล็อกยาวเกินหน้า เบราว์เซอร์ตัดเองและ thead ซ้ำหัวตาราง) */
   .class-block { break-inside: avoid; page-break-inside: avoid; margin-top: 14px; }
   .class-block + .class-block { border-top: 1px dashed #9ca3af; padding-top: 10px; }
@@ -370,17 +378,18 @@ function shopSectionHtml({ shop, rows, dateYMD, printedAt, afterHHMM, origin }) 
   const codeTd = (r) => (showCode ? `<td class="td mono code">${esc(codeOf(r))}</td>` : "");
 
   // "รายการ" ได้ความกว้างของคอลัมน์หมายเหตุเดิมไปด้วย (หมายเหตุย้ายเข้าไปอยู่ใต้บรรทัดของตัวเอง)
+  // คอลัมน์สุดท้าย = รหัสคูปองของออเดอร์ (แทนเวลาสั่ง และแทนคอลัมน์ Code เดิมของตารางนี้)
+  //   ความกว้าง = รหัสจริงยาวสุด 12 ตัว บรรทัดเดียว (.cpn-col) — ที่เหลือเป็นของ "รายการ" (คอลัมน์ที่ไม่ระบุความกว้าง)
   const orderTableHtml = (list) => `
       <table>
-        <colgroup><col style="width:5%" /><col style="width:12%" /><col style="width:20%" /><col /><col style="width:8%" />${codeCol}</colgroup>
+        <colgroup><col style="width:5%" /><col style="width:12%" /><col style="width:20%" /><col /><col class="cpn-col" /></colgroup>
         <thead>
           <tr>
             <th class="th num">#</th>
             <th class="th">ชื่อเล่น</th>
             <th class="th">ชื่อ-นามสกุล</th>
             <th class="th">รายการ</th>
-            <th class="th">เวลาสั่ง</th>
-            ${codeTh}
+            <th class="th">รหัสคูปอง</th>
           </tr>
         </thead>
         <tbody>
@@ -393,8 +402,7 @@ function shopSectionHtml({ shop, rows, dateYMD, printedAt, afterHHMM, origin }) 
                   <td class="td">${esc(r.nickname || "-")}</td>
                   <td class="td">${esc(r.studentName || "-")}${noCheckin(r)}</td>
                   <td class="td ol-cell">${lines || "-"}</td>
-                  <td class="td">${esc(hmBKK(r.orderedAt) || "-")}</td>
-                  ${codeTd(r)}
+                  <td class="td cpn">${esc(r.code || "—")}</td>
                 </tr>`;
             })
             .join("")}
