@@ -14,7 +14,8 @@ import { kioskFetch } from "@/lib/kioskFetch";
  * (หน้าจอเดิมของตัวเลือกอื่นจึงไม่เปลี่ยน) ความล้มเหลวอื่นทุกแบบแสดงข้อความให้แจ้ง
  * Counter พร้อมเหตุผลจาก server และหยุดการเด้งกลับอัตโนมัติไว้
  */
-export default function LunchQrStep({ studentId, classId, onReady, onDone }) {
+// ปุ่ม "เสร็จสิ้น" อยู่ที่หน้า success (ปุ่มเดียวของ Step 4) — component นี้ไม่มีปุ่มของตัวเองแล้ว
+export default function LunchQrStep({ studentId, classId, onReady }) {
   const [state, setState] = useState("loading"); // loading | ready | hidden | error
   const [path, setPath] = useState("");
   const [win, setWin] = useState({ deadlineAt: null, phase: "", status: "" });
@@ -89,12 +90,13 @@ export default function LunchQrStep({ studentId, classId, onReady, onDone }) {
   if (missingIds || state === "loading" || state === "hidden") return null;
 
   return (
-    <div className="mt-6 w-full max-w-md rounded-2xl border border-brand-border bg-white p-5 text-center">
+    // ไม่มีกรอบ/การ์ดรอบ QR แล้ว — QR วางบนพื้นขาวของหน้า (LunchQrCode มีขอบขาว quiet zone ของตัวเอง)
+    <div className="mt-3 w-full max-w-md text-center">
       {state === "ready" ? (
         <>
           <LunchQrCode path={path} size={280} />
 
-          <p className="mt-4 sm:text-xl lg:text-lg font-semibold text-front-text">
+          <p className="mt-2 sm:text-xl lg:text-lg font-semibold text-front-text">
             สแกนด้วยมือถือเพื่อสั่งอาหารกลางวัน
           </p>
           <p className="mt-1 sm:text-lg lg:text-base text-front-textMuted">
@@ -117,14 +119,6 @@ export default function LunchQrStep({ studentId, classId, onReady, onDone }) {
           ) : null}
         </div>
       )}
-
-      <button
-        type="button"
-        onClick={onDone}
-        className="mt-5 w-full rounded-xl bg-brand-primary px-4 py-3 sm:text-xl lg:text-base font-semibold text-[#0D1B2A] hover:opacity-90"
-      >
-        เสร็จสิ้น
-      </button>
     </div>
   );
 }
