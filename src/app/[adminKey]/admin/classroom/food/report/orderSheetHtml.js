@@ -7,7 +7,7 @@
 //   - R5-5e: บล็อกคลาส = หัวคลาส · "รายการสั่ง (n)" · ตาราง (ไม่มียอดย่อย) · ยอดรวมใช้คำ "สั่งล่วงหน้า"
 //   - ไม่มีราคา, ไม่มี coupon header / เส้นตัด
 //   - ตารางรายการสั่ง (ต่อคลาส): คอลัมน์สุดท้าย "รหัสคูปอง" = r.code ของออเดอร์ (กระดาษ stock หรือ e-coupon 9XP)
-//     · ตาราง "สั่งที่ร้านเอง" คงคอลัมน์ Code เดิม (เฉพาะแถว e-coupon)
+//     · ตาราง "สั่งที่ร้านเอง" มีคอลัมน์ "รหัสคูปอง" แบบเดียวกันเสมอ (cpnCol / cpnTh / cpnTd)
 //   - นับเฉพาะ ordered / at_shop (cancelled / pending / forfeited ไม่อยู่ใน sheet)
 
 import { optionGroupsOf } from "@/lib/lunchOptionGroups";
@@ -348,10 +348,8 @@ export function headerHtml({ shop, dateYMD, printedAt, afterHHMM, origin }) {
 function shopSectionHtml({ shop, rows, dateYMD, printedAt, afterHHMM, origin }) {
   const ordered = rows.filter((r) => r.couponState === "ordered");
   const atShop = rows.filter((r) => r.couponState === "at_shop");
-  // ร้าน stock ที่ออก e-coupon แทนตอนกระดาษหมด: แสดงโค้ดเฉพาะแถว e-coupon (ไม่แสดงโค้ดกระดาษ)
+  // แถว e-coupon (ร้าน e-coupon หรือ e-coupon แทนตอนกระดาษหมด) — ใช้นับในบรรทัดสรุปท้ายร้าน
   const isECouponRow = (r) => shop.source === "ecoupon" || r.couponSource === "ecoupon";
-  const showCode = [...ordered, ...atShop].some(isECouponRow);
-  const codeOf = (r) => (isECouponRow(r) ? r.code || "-" : "-");
   // coupon lines carry their options inline (no separate add-on / drink) → one numbered table
   const kitchenHtml = summaryTableHtml({
     num: 1,
@@ -369,27 +367,25 @@ function shopSectionHtml({ shop, rows, dateYMD, printedAt, afterHHMM, origin }) 
       ? `<div class="warn">ไม่ได้เช็คอินวันนี้</div>`
       : "";
 
-  // R5-5: คอลัมน์ Code ไม่ตัดบรรทัด กว้างพอสำหรับรหัสที่ยาวที่สุดของร้านนี้ (mono: 1ch ต่อตัว + letter-spacing)
-  //       คอลัมน์ที่ไม่ระบุความกว้าง (รายการ / ชื่อ-นามสกุล) ได้พื้นที่ที่เหลือ
-  // R5-5a: + ช่องว่างเพิ่ม (~ +35% จาก R5-5 สำหรับรหัส 8 ตัว) ใช้ทั้ง 2 ตาราง
-  const codeLen = Math.max(4, ...[...ordered, ...atShop].map((r) => String(codeOf(r)).length));
-  const codeCol = showCode ? `<col style="width:calc(${codeLen}ch + ${codeLen * 0.5 + 40}px)" />` : "";
-  const codeTh = showCode ? `<th class="th code">Code</th>` : "";
-  const codeTd = (r) => (showCode ? `<td class="td mono code">${esc(codeOf(r))}</td>` : "");
+  // คอลัมน์ "รหัสคูปอง" — ชุดเดียวใช้ทั้งตารางรายการสั่งและตารางสั่งที่ร้านเอง (มีเสมอ)
+  //   r.code: รหัสกระดาษ (stock) หรือ e-coupon · mono · กว้าง .cpn-col · ยาวเกินตัดบรรทัด (break-all) · ไม่มี = "—"
+  const cpnCol = `<col class="cpn-col" />`;
+  const cpnTh = `<th class="th">รหัสคูปอง</th>`;
+  const cpnTd = (r) => `<td class="td cpn">${esc(r.code || "—")}</td>`;
 
   // "รายการ" ได้ความกว้างของคอลัมน์หมายเหตุเดิมไปด้วย (หมายเหตุย้ายเข้าไปอยู่ใต้บรรทัดของตัวเอง)
   // คอลัมน์สุดท้าย = รหัสคูปองของออเดอร์ (แทนเวลาสั่ง และแทนคอลัมน์ Code เดิมของตารางนี้)
   //   ความกว้าง = รหัสจริงยาวสุด 12 ตัว บรรทัดเดียว (.cpn-col) — ที่เหลือเป็นของ "รายการ" (คอลัมน์ที่ไม่ระบุความกว้าง)
   const orderTableHtml = (list) => `
       <table>
-        <colgroup><col style="width:5%" /><col style="width:12%" /><col style="width:20%" /><col /><col class="cpn-col" /></colgroup>
+        <colgroup><col style="width:5%" /><col style="width:12%" /><col style="width:20%" /><col />${cpnCol}</colgroup>
         <thead>
           <tr>
             <th class="th num">#</th>
             <th class="th">ชื่อเล่น</th>
             <th class="th">ชื่อ-นามสกุล</th>
             <th class="th">รายการ</th>
-            <th class="th">รหัสคูปอง</th>
+            ${cpnTh}
           </tr>
         </thead>
         <tbody>
@@ -402,7 +398,7 @@ function shopSectionHtml({ shop, rows, dateYMD, printedAt, afterHHMM, origin }) 
                   <td class="td">${esc(r.nickname || "-")}</td>
                   <td class="td">${esc(r.studentName || "-")}${noCheckin(r)}</td>
                   <td class="td ol-cell">${lines || "-"}</td>
-                  <td class="td cpn">${esc(r.code || "—")}</td>
+                  ${cpnTd(r)}
                 </tr>`;
             })
             .join("")}
@@ -446,14 +442,14 @@ function shopSectionHtml({ shop, rows, dateYMD, printedAt, afterHHMM, origin }) 
         <div class="atshop-title">สั่งที่ร้านเอง · ${atShopRows.length} คน</div>
         <div class="atshop-note">ลูกค้าสั่งอาหารที่ร้านเอง — ตรวจ Code ตอนชำระเงิน</div>
         <table class="atshop-table">
-          <colgroup><col style="width:5%" /><col style="width:calc(${Math.ceil(clsLen * 1.3)}ch + 16px)" /><col style="width:18%" /><col />${codeCol}</colgroup>
+          <colgroup><col style="width:5%" /><col style="width:calc(${Math.ceil(clsLen * 1.3)}ch + 16px)" /><col style="width:18%" /><col />${cpnCol}</colgroup>
           <thead>
             <tr>
               <th class="th num">#</th>
               <th class="th">คลาส</th>
               <th class="th">ชื่อเล่น</th>
               <th class="th">ชื่อ-นามสกุล</th>
-              ${codeTh}
+              ${cpnTh}
             </tr>
           </thead>
           <tbody>
@@ -465,7 +461,7 @@ function shopSectionHtml({ shop, rows, dateYMD, printedAt, afterHHMM, origin }) 
                   ${clsTd(cls)}
                   <td class="td">${esc(r.nickname || "-")}</td>
                   <td class="td">${esc(r.studentName || "-")}${noCheckin(r)}</td>
-                  ${codeTd(r)}
+                  ${cpnTd(r)}
                 </tr>`,
               )
               .join("")}
